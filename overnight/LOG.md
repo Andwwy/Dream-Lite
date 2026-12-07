@@ -95,3 +95,10 @@
 ## 05:53 010a format-only control seed 1: dev 43.8, gsmdev 84.6 (answered 217, unanswered 2/40). Format control 2 seeds: dev 44.5, gsmdev 84.2.
 
 ## 06:08 010b rr1 vote filter 5-7 curated, seed 1: dev 47.2 (+1.4), gsmdev 83.2 (answered 232 = +3, unanswered 4/40). One seed; s0 (010) is running.
+
+## 06:12 pod: damage tracks tokens trained; vote-filtered targets are short and shorten outputs
+- Pod big night: big57 dev 46.0 / 42.8 / 40.8 at passes 1/2/3; format control 44.4 at budget. Outputs ~11% shorter.
+- New T4 test (cheap, one knob): `refilter --pick longest` keeps the 2 longest majority solutions instead of
+  the first 2. Queued 011 (s0) and 014 (s1). Removed the 2-pass job (pod's dose curves cover amount).
+- RESULT lines now carry `dev_len` (mean output tokens). b0_t4's length was not printed; the 4090 b0 dev
+  mean was 215.5 tokens, fine-tuned T4 runs so far 186-199.
