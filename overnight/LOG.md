@@ -123,3 +123,5 @@
 
 ## 06:55 pod 3-seed table read: nothing at <= 1 pass differs from B0 on dev; damage grows with tokens; night 2 adds nothing.
 - Queued 018 = format-only control seed 2, so the T4 has a matched 3 x 3 seed comparison (vote filter vs format).
+
+## 07:02 012 lr 5e-5 (rr1_57fm, s0): dev 46.2 (answered 228 = -1), gsmdev 83.2. Between b0 and lr 1e-4 s0 (48.0); within seed noise.
