@@ -91,3 +91,5 @@
 ## 05:38 009 format-only control (votes ignored), 1 pass s0: dev 45.2, gsmdev 83.8 (answered 220, unanswered 6/40)
 - Indistinguishable from every vote-filtered run so far (45.2-45.6). Note: the glob runs 010a/010b before 010
   (locale collation ignores "_"); harmless.
+
+## 05:53 010a format-only control seed 1: dev 43.8, gsmdev 84.6 (answered 217, unanswered 2/40). Format control 2 seeds: dev 44.5, gsmdev 84.2.
