@@ -36,3 +36,13 @@
 - 011 two passes; 012 lr 5e-5; 013 lr 2e-4; 014 one solution/problem x 2 passes; 015 band 4-7;
   016 band 5-8; 017 up to 4 distinct majority solutions/problem. All seed 0, one change each from
   "cleaned night-1, 1 pass, lr 1e-4, r16". Will be re-based on whichever of 006a/008 wins.
+
+## 03:40 read POD_LOG
+- Pod: the November n1 1-pass adapter scores dev 45.8 = b0_pod on the new stack (Nov +2.0 was checkpoint
+  pick + numerics). Greedy decoding flips ~6% of dev problems across stacks. Pod runs n1 raw seeds 1-2 and
+  curated seeds 0-2, pass sweeps, hard and big nights.
+- So I dropped 006b/006c (raw n1 seeds on the T4: the pod measures that seed spread 7x faster). The T4 keeps
+  one anchor per data variant and covers what the pod does not: learning rate, rank, fraction of a pass,
+  one vs many solutions, filter bands and the format-only control from the rr1 samples.
+- Imagine cut-off cause (pod, from hard.raw): complete problem, blank line, then a solution with no
+  "Solution" marker, so no stop string fires. 007 will measure it on default seeds.
