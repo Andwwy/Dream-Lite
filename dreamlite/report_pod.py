@@ -32,6 +32,7 @@ def main():
     ap.add_argument("--sets", default="dev,gsmdev")
     ap.add_argument("--b0", default="b0_pod")
     ap.add_argument("--group", action="append", default=[], help="'label=tag1,tag2,...'")
+    ap.add_argument("--ref", help="'label=tag1,...': also print each group's paired difference from this group (e.g. a control)")
     a = ap.parse_args()
     d = Path(a.dir)
     sets = a.sets.split(",")
@@ -73,6 +74,25 @@ def main():
                 k = len(ans) / 100
                 row += [f"{da:+.1f} [{alo * k:+.0f}, {ahi * k:+.0f}] of {len(ans)}", f"{du:+.1f} of {len(un)}"]
         print("| " + " | ".join(row) + " |")
+    if a.ref:
+        rl, rt = a.ref.split("=", 1)
+        print(f"\nPaired difference from {rl} (seed-averaged per-problem correctness, 95% bootstrap CI):\n")
+        print("| Config | " + " | ".join(f"{s} vs {rl}" for s in sets) + " |")
+        print("|" + "---|" * (len(sets) + 1))
+        for g in a.group:
+            label, tags = g.split("=", 1)
+            cells = [label]
+            for s in sets:
+                ref = [load(d, t, s) for t in rt.split(",")]
+                per = [load(d, t, s) for t in tags.split(",")]
+                if any(p is None for p in ref + per):
+                    cells.append("-")
+                    continue
+                avg = lambda P: [sum(float(p[i]["correct"]) for p in P) / len(P) for i in range(len(P[0]))]
+                x, y = avg(per), avg(ref)
+                lo, hi = diff_ci(x, y)
+                cells.append(f"{100 * (sum(x) - sum(y)) / len(x):+.1f} [{lo:+.1f}, {hi:+.1f}]")
+            print("| " + " | ".join(cells) + " |")
 
 
 if __name__ == "__main__":
