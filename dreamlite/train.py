@@ -8,6 +8,7 @@ The adapter goes to <out>/adapters/<tag>.pt (and <tag>.ep<N>.pt with --save_epoc
 """
 import argparse
 import json
+import os
 import random
 import time
 from pathlib import Path
@@ -61,6 +62,11 @@ def main():
             n_replay += 1
     model = AutoModelForCausalLM.from_pretrained(a.base, dtype=getattr(torch, DTYPE)).cuda()
     wrapped = add_lora(model, a.rank, 2 * a.rank)
+    if os.environ.get("DREAMLITE_GRAD_CKPT"):
+        # A 16 GB T4 runs out of memory at batch_tokens=3000 (peak 15-16 GB on the RTX 4090).
+        # Recomputing activations keeps the same batches and updates, only slower.
+        model.config.use_cache = False
+        model.gradient_checkpointing_enable(gradient_checkpointing_kwargs={"use_reentrant": False})
     adapters = Path(a.out) / "adapters"
     adapters.mkdir(parents=True, exist_ok=True)
 

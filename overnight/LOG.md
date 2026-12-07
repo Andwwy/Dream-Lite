@@ -19,3 +19,10 @@
 - `refilter.py --any_sample`: format-only control (random answered samples, votes ignored).
 - Queued 008 (n1, curate --first_match, 1 pass), 009 (format-only control from rr1 samples),
   010 (rr1 5-7 vote filter, curated: the matched counterpart of 009).
+
+## 03:20 b0_t4 done; all training jobs OOM on the T4
+- b0_t4: dev 45.8, gsmdev 83.4 (686 s for model download + both sets; 4090 bf16 dev was 45.2).
+- 002-005 died in 15-25 s: CUDA OOM in the training forward (peak was 15-16 GB on the 4090; T4 has 15 GB).
+  Fix: gradient checkpointing (non-reentrant) when DREAMLITE_GRAD_CKPT=1, set in lib.sh. Same batches,
+  same updates, only slower. Re-queued as 006a-d so they run right after 006. 006's own training step
+  (rr1_57_p2) will also OOM, but its saved samples survive for 009/010.

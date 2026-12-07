@@ -3,6 +3,7 @@
 set -euo pipefail
 export HF_HOME=/content/hf
 export DREAMLITE_DTYPE=${DREAMLITE_DTYPE:-float16}     # a T4 has no bfloat16
+export DREAMLITE_GRAD_CKPT=${DREAMLITE_GRAD_CKPT:-1}   # training at batch_tokens=3000 does not fit a T4 otherwise
 PY=/content/venv/bin/python
 R=/content/runs                                        # results/, adapters/, nights/, outputs/, logs/
 M=/content/merged
