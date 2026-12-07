@@ -26,3 +26,8 @@
   Fix: gradient checkpointing (non-reentrant) when DREAMLITE_GRAD_CKPT=1, set in lib.sh. Same batches,
   same updates, only slower. Re-queued as 006a-d so they run right after 006. 006's own training step
   (rr1_57_p2) will also OOM, but its saved samples survive for 009/010.
+
+## 03:27 division of labour
+- A pod runner (branch overnight-pod) owns large generation (16k dreams, level 4-5 seeds, night 2, bf16
+  test sets). The T4 stays on training-recipe questions over night-1 data and the rr1 re-rehearsed samples,
+  the format-only control, and the imagine cut-off diagnosis (007; findings will be written here).
