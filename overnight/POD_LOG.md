@@ -25,3 +25,17 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   ("Here are the solutions to the problems: ...") because a later "Problem:" stopped them after the junk.
 - Added `imagine.py --stop_par` (stop at the first blank line). Not used for the big night, to keep that a
   one-variable comparison with night 1 (dropped completions do not change the kept distribution much).
+
+## 03:47 hard night (seeds from MATH-train levels 4-5) generated
+- imagine: 7,200 prompts -> 3,981 valid (42% cut off, 212 dup, 9 test overlap). rehearse (k=8, T=0.8): 434 kept
+  (10.9%; night 1 14.9%), 868 pairs, 71 unanimous, 3,476 with no majority (agree <=4: 87%; night 1 ~82%).
+  Mean output 239 tokens, 3.9% at the 1024 cap. 15 min generation + 3 min CPU filtering.
+- Kept problems: median 127 chars (all dreamed 173; night-1 kept 121). The vote filter pulls back to short problems.
+- My hand read of 20 random kept problems (seed 7):
+  ill-posed 4/20 (#3 C(n,2)=255 has no integer n, majority "23"; #4 multiple choice where A and B are equal;
+  #9 asks for two values; #14 b unconstrained); well-posed but majority wrong 1/20 (#8 product a3..a6 is
+  1/(600*1200*2000*3000), majority 1/7200 = an offered choice); trivial (1-2 routine steps) 12/20;
+  non-trivial and well-posed 4/20 (#2 sin(arccos x)=x, #5 nested piecewise, #11 recursion, #16 max area),
+  plus #8 above with a wrong label. Also 1 has forum junk after the problem (#13).
+  Versus night 1 (analyst, n=60: 10% ill-posed, 75% trivial): harder seeds give a little less trivia and
+  about twice the ill-posed rate. The 5-7 band still keeps mostly easy problems.
