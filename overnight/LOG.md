@@ -31,3 +31,8 @@
 - A pod runner (branch overnight-pod) owns large generation (16k dreams, level 4-5 seeds, night 2, bf16
   test sets). The T4 stays on training-recipe questions over night-1 data and the rr1 re-rehearsed samples,
   the format-only control, and the imagine cut-off diagnosis (007; findings will be written here).
+
+## 03:35 queued 011-017 (recipe sweep on cleaned targets, filter variants on rr1 samples)
+- 011 two passes; 012 lr 5e-5; 013 lr 2e-4; 014 one solution/problem x 2 passes; 015 band 4-7;
+  016 band 5-8; 017 up to 4 distinct majority solutions/problem. All seed 0, one change each from
+  "cleaned night-1, 1 pass, lr 1e-4, r16". Will be re-based on whichever of 006a/008 wins.
