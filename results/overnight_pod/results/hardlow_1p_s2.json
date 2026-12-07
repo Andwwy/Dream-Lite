@@ -36,5 +36,20 @@
     "output_tokens_per_s": 6462,
     "mean_output_tokens": 191.9,
     "hit_max_tokens": 0.046
+  },
+  "gsmdev": {
+    "accuracy": 84.0,
+    "n": 500,
+    "no_answer": 0,
+    "k": 1,
+    "style": "boxed",
+    "model": "/root/merged/hardlow_1p_s2",
+    "total_seconds": 62.8,
+    "seconds": 7.5,
+    "sequences": 500,
+    "output_tokens": 52825,
+    "output_tokens_per_s": 7008,
+    "mean_output_tokens": 105.7,
+    "hit_max_tokens": 0.0
   }
 }
