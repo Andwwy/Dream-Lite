@@ -111,3 +111,7 @@
   n1fm seeds gave 47.0/46.4/45.2: rr1's edge over n1 may be luck of the sampled targets.
 - Re-based the lr jobs on rr1_57fm (012 lr 5e-5, 013 lr 2e-4), added 011b = seed 2 of rr1_57fm, and
   015 = rr1 5-7 AND night-1 >= 5 with the same majority (two independent votes; `refilter --agree_with`).
+
+## 06:36 011 longest 2 majority solutions (rr1 5-7, curated) s0: dev 45.4 (answered 223 = -6), gsmdev 85.0 (+1.6), dev_len 207 (first-2: 192)
+- Longer targets do make outputs longer, and gsmdev rises, but dev falls 2.6 vs the first-2 pick at the same
+  seed. Not supportive of 'short targets cause the damage' on MATH; seed 1 (014) still queued.
