@@ -178,3 +178,31 @@ mathtest + mmlu; the control also mathtest at the end if time allows (tighter pa
 - 1 pass, 3 seeds: dev 44.8 / 46.2 / 44.2 (mean 45.1), gsmdev 85.0 / 83.4 / 85.2 (84.5). No gain; the hard-night
   gsmdev lead does not carry over to fresh hard dreams. hard low 1p seed 2 finished too (in pod_results).
 - 090_final started 08:52 with the choice written at 07:55.
+
+## 10:22 final check results (090 + 095; choice fixed at 07:55; B0 rerun on this stack)
+B0 on this stack: MATH-500 35.8 (Nov 35.4), GSM8K 71.8 (Nov 73.3), mathtest 38.26 (Nov 38.7), MMLU 64.0 (Nov 64.0).
+The control got seeds 3-7 after the first look (095) so that recipe and control are both 8 seeds; no new selection.
+| Config | Seeds | math500 | vs B0 [95% CI] | answered Δ | unanswered Δ | gsm8k | vs B0 [95% CI] | mathtest | vs B0 [95% CI] | answered Δ | unanswered Δ | mmlu | vs B0 [95% CI] |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| B0 (b0_pod) | 1 | 35.8 |  |  |  | 71.8 |  | 38.3 |  |  |  | 64.0 |  |
+| big57 100k (chosen) | 8 | 38.3 ± 1.5 | +2.5 [-0.3, +5.3] | +2.5 [-11, +16] of 437 | +9.9 of 63 | 74.6 ± 0.6 | +2.8 [+1.0, +4.7] | 40.4 ± 1.1 | +2.1 [+1.2, +3.0] | +17.0 [-26, +60] of 4428 | +88.1 of 572 | 64.0 ± 0.4 | +0.0 [-0.9, +0.9] |
+| bigany 100k (format-only control) | 8 | 37.8 ± 1.3 | +2.0 [-0.8, +4.7] | +1.2 [-12, +14] of 437 | +8.9 of 63 | 74.6 ± 0.5 | +2.8 [+1.0, +4.7] | 39.6 ± 0.2 | +1.4 [+0.5, +2.3] | -20.9 [-63, +21] of 4428 | +89.8 of 572 | - | - |
+| hard 1p | 3 | 37.7 ± 2.4 | +1.9 [-1.3, +5.1] | -0.7 [-15, +14] of 437 | +10.3 of 63 | 73.9 ± 0.0 | +2.1 [+0.2, +4.1] | - | - | - | - | - | - |
+
+Paired difference from control (seed-averaged per-problem correctness, 95% bootstrap CI):
+
+| Config | math500 vs control | gsm8k vs control | mathtest vs control | mmlu vs control |
+|---|---|---|---|---|
+| big57 100k (chosen) | +0.5 [-0.8, +1.8] | -0.0 [-0.6, +0.6] | +0.7 [+0.3, +1.1] | - |
+| bigany 100k (format-only control) | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | +0.0 [+0.0, +0.0] | - |
+| hard 1p | -0.1 [-2.0, +1.8] | -0.7 [-1.5, +0.1] | - | - |
+
+- The chosen recipe beats B0 on every math/GSM test set: mathtest +2.1 [+1.2, +3.0], GSM8K +2.8 [+1.0, +4.7],
+  MATH-500 +2.5 [-0.3, +5.3]; MMLU unchanged (64.0). But the matched format-only control gets most of it:
+  mathtest +1.4, GSM8K +2.8 (identical), MATH-500 +2.0.
+- Where the gain sits (mathtest, 5,000 problems): +88 of the 572 problems B0 never answers vs +17 [-26, +60] of the
+  4,428 it answers. About 84% of the gain is learning to finish with a box; the answered change is +0.4% and
+  not distinguishable from 0. The control: +90 unanswered, -21 answered.
+- Recipe vs control: mathtest +0.7 (problem-bootstrap CI [+0.3, +1.1]), but the recipe's seeds vary much more
+  (mathtest sd 1.07 vs 0.24 for the control). Counting seed variance (8 vs 8 seeds) the difference is
+  +0.72 ± 0.38 (t = 1.9), MATH-500 +0.45 ± 0.69. So the vote filter's extra effect is suggestive, not established.
