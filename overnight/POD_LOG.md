@@ -79,3 +79,21 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
 - big.any = format-only control: 2,256 random problems with any answer (agree 1-8; 657 at agree 1, 618 at 2),
   one random answered sample each x2, curated: 4,496 pairs. Same amount of text, labels mostly unvetted.
 - 050 trains both at the 2.11M-token budget (~2.6 passes), saving every pass (seed 0); 055 adds seeds 1, 2.
+
+## 05:37 big night results (seed 0): the main hypothesis is refuted
+| run (tokens) | dev | answered Δ (R->W / W->R) | unanswered | gsmdev |
+|---|---|---|---|---|
+| big57 pass 1 (703k) | 46.0 | -4 (38/34) | 5 | 83.4 |
+| big57 pass 2 (1.41M) | 42.8 | -21 (46/25) | 6 | 81.8 |
+| big57 pass 3 = budget (2.11M) | 40.8 | -30 (59/29) | 5 | 80.2 |
+| bigany control pass 1 (1.14M) | 44.4 | -10 | 3 | 83.2 |
+| bigany control budget (2.11M, 1.86 passes) | 44.4 | -11 | 4 | 81.6 |
+- With 2,256 distinct problems (4x night 1) the fixed budget is 3.0 passes, not 10.6, and it still damages as
+  much: dev 40.8 (night 1 full budget: 39.2 in Nov), -30 answered, gsmdev -2.8. By tokens seen, the dev curve
+  tracks night 1's (night 1 Nov: 43.2 at ~0.6M, 41.0 at ~1.4M, 39.2 at 2.1M). Damage follows tokens trained,
+  not repetition of a small set.
+- The format-only control (random answered samples of random problems, labels unvetted, longer solutions)
+  damages less at the same 2.11M tokens (44.4 vs 40.8). The vote-filtered set (easy problems, 212-char median
+  targets vs 345) is the more harmful text at high dose. Losses concentrate at levels 2-4 (big57 budget: L2 -7,
+  L3 -11, L4 -4); solutions get about 11% shorter (median 259 vs 292 chars on problems both answer).
+- Queued: 055 (seeds 1-2 of both sweeps), 060 (night 2), 065 (dose curve 100k/200k/350k tokens x 3 seeds).
