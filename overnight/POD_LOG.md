@@ -97,3 +97,23 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   targets vs 345) is the more harmful text at high dose. Losses concentrate at levels 2-4 (big57 budget: L2 -7,
   L3 -11, L4 -4); solutions get about 11% shorter (median 259 vs 292 chars on problems both answer).
 - Queued: 055 (seeds 1-2 of both sweeps), 060 (night 2), 065 (dose curve 100k/200k/350k tokens x 3 seeds).
+
+## 06:10 three-seed table (dev/gsmdev, paired bootstrap vs b0_pod, `python -m dreamlite.report_pod`)
+| Config | Seeds | dev | vs B0 [95% CI] | answered Δ [CI] (of 457) | unanswered Δ (of 43) | gsmdev | vs B0 [95% CI] |
+|---|---|---|---|---|---|---|---|
+| B0 (b0_pod) | 1 | 45.8 | | | | 83.0 | |
+| n1 raw 1p | 3 | 45.5 ± 0.6 | -0.3 [-3.2, +2.5] | -6.0 [-20, +8] | +4.3 | 83.6 ± 1.3 | +0.6 [-2.4, +3.6] |
+| n1 curated 1p | 3 | 46.2 ± 0.9 | +0.4 [-2.6, +3.5] | -4.3 [-19, +10] | +6.3 | 82.9 ± 0.4 | -0.1 [-3.1, +2.9] |
+| hard 1p | 2 | 46.1 ± 1.8 | +0.3 [-2.7, +3.3] | -1.5 [-16, +13] | +3.0 | 85.6 ± 1.1 | +2.6 [-0.3, +5.5] |
+| hard low 1p | 2 | 46.4 ± 1.1 | +0.6 [-2.5, +3.8] | -1.0 [-16, +15] | +4.0 | 83.8 ± 1.4 | +0.8 [-2.4, +4.0] |
+| hard fix 1p | 2 | 45.4 ± 1.1 | -0.4 [-3.2, +2.3] | -6.5 [-20, +7] | +4.5 | 83.7 ± 0.4 | +0.7 [-1.7, +3.1] |
+| big57 pass 1 (703k tok) | 3 | 45.3 ± 0.6 | -0.5 [-3.4, +2.3] | -7.3 [-21, +6] | +4.7 | 82.6 ± 1.6 | -0.4 [-3.4, +2.5] |
+| big57 pass 2 (1.41M) | 3 | 44.1 ± 1.2 | -1.7 [-4.7, +1.3] | -14.3 [-29, -0] | +6.0 | 82.1 ± 0.4 | -0.9 [-3.9, +2.1] |
+| big57 budget (2.11M) | 3 | 43.0 ± 1.9 | -2.8 [-6.0, +0.4] | -20.7 [-36, -6] | +6.7 | 80.9 ± 1.6 | -2.1 [-5.1, +0.9] |
+| bigany control pass 1 (1.14M) | 3 | 45.1 ± 0.7 | -0.7 [-3.3, +1.9] | -8.0 [-21, +4] | +4.3 | 84.1 ± 0.8 | +1.1 [-1.5, +3.8] |
+| bigany control budget (2.11M) | 3 | 44.4 ± 0.4 | -1.4 [-4.4, +1.7] | -10.7 [-26, +4] | +3.7 | 81.9 ± 0.5 | -1.1 [-4.0, +1.7] |
+- Seeds confirm: nothing at <= 1 pass differs from B0 on dev; damage grows with tokens; the vote-filtered big set
+  is no better than the unvetted control at pass 1 and worse at the full budget (43.0 vs 44.4, answered -20.7 vs -10.7).
+- Also: big57 seed 2 pass 3 (2.10M tokens) 43.0 vs final (2.12M, 1% more) 44.4: 1% more training moves dev 1.4.
+- Night 2 started 06:07 from hard57_ep1 (best dev+gsmdev of the night-1-style runs: 44.8 + 86.4).
+- Queued 075 (hard 1p seed 2), 080 (hard night 2: levels 4-5 + --stop_par, 8,000 problems, 1 pass x 3 seeds).
