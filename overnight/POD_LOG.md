@@ -39,3 +39,18 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   plus #8 above with a wrong label. Also 1 has forum junk after the problem (#13).
   Versus night 1 (analyst, n=60: 10% ill-posed, 75% trivial): harder seeds give a little less trivia and
   about twice the ill-posed rate. The 5-7 band still keeps mostly easy problems.
+
+## 04:00 night-1 seed floor (015) and hard-night training (025). b0_pod: dev 45.8 (229/457 answered, 0/43 unanswered), gsmdev 83.0
+| run | dev | answered Δ | unanswered | gsmdev |
+|---|---|---|---|---|
+| n1 raw 1 pass, Nov seed 0 (n1ep1) | 45.8 | -4 | 4 | 84.8 |
+| n1 raw 1 pass s1 / s2 | 44.8 / 45.8 | -9 / -5 | 4 / 5 | 82.2 / 83.8 |
+| n1 curated 1 pass s0 / s1 / s2 | 47.0 / 46.4 / 45.2 | -2 / -3 / -8 | 8 / 6 / 5 | 82.4 / 83.2 / 83.0 |
+| hard 5-7 curated, pass 1 / 2 / 3 (s0) | 44.8 / 45.0 / 42.4 | -9 / -10 / -21 | 4 / 6 / 4 | 86.4 / 84.2 / 83.4 |
+- Night-1 dreaming at 1 pass: dev +0.4 (curated, 3 seeds) and -0.5 (raw, 3 seeds); every run loses 2-9 answered
+  problems and gains 4-8 of the 43 unanswered. Curating targets helps only the format part (+1 to +4 more boxes).
+- Hard seeds do not help; passes 2-3 hurt (-21 answered at pass 3). gsmdev 86.4 at pass 1 is one seed.
+- Hypothesis for the steady loss on answered problems: the targets are T=0.8 samples, so SFT pushes greedy
+  decoding toward the noisier sampling distribution. Test (035, `dreamlite/greedy.py`): same hard problems with
+  (a) greedy solutions as targets where greedy agrees with the majority, (b) only problems where greedy and
+  majority disagree (the cases where majority-of-8 beats greedy, the only place a label adds information).
