@@ -66,3 +66,5 @@
 - b0_t4 answers 460 of 500 dev problems (229 right). n1: 226/460 answered (-3), 2/40 unanswered (+2).
   Same picture as the pod: one pass of night-1 dreaming does nothing on dev.
 - T4 timings: train 1 pass (72 steps, 200k tokens) 158 s with grad checkpointing; whole job 805 s.
+
+## 05:07 006d half a pass: dev 45.4, gsmdev 83.6 (answered 224/460, unanswered 3/40). Also null.
