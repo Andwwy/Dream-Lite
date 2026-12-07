@@ -67,3 +67,15 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   marginal problems, so part of the steady -6 is regression to the mean that any perturbation would show.
   Consequence: answered Δ vs B0 is biased negative by a few problems; the fair test of "dreaming improves
   reasoning" is a matched format-only control trained the same way (bigany in 050), compared on the answered subset.
+
+## 04:37 more seeds on the hard night: the answered-subset net is very seed-dependent
+- hard57 1 pass seed 1: dev 47.4 (answered +6), gsmdev 84.8; hardlow seed 1: 47.2 (+4), 84.8; hardfix s1 44.6 (-10).
+  So answered nets range -10..+6 across seeds of one recipe (seed 0 vs 1 of hard57: -9 vs +6). The "sd 3" above
+  was too small; one-seed answered nets mean little. Hard night 1 pass, 2 seeds: dev 46.1, gsmdev 85.6 (+2.6).
+
+## 05:22 big night generated (15,110 problems; 11,207 of 28,800 completions cut off, 2,438 duplicates)
+- 4 rehearse chunks, 15 min each: 2,256 kept at 5-7 (14.9%, same rate as night 1), 463 unanimous.
+- big.57 (curated, 2/problem): 4,512 pairs from 2,256 problems; curate trimmed 6,875 of 13,177 majority solutions.
+- big.any = format-only control: 2,256 random problems with any answer (agree 1-8; 657 at agree 1, 618 at 2),
+  one random answered sample each x2, curated: 4,496 pairs. Same amount of text, labels mostly unvetted.
+- 050 trains both at the 2.11M-token budget (~2.6 passes), saving every pass (seed 0); 055 adds seeds 1, 2.
