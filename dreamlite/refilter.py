@@ -1,0 +1,47 @@
+"""Re-filter saved rehearsal samples (rehearse.py --save_samples) without new generation.
+
+  python -m dreamlite.refilter runs/nights/x.samples.jsonl out.kept.jsonl --lo 5 --hi 7 --per_problem 2
+
+A problem is kept when its majority group has lo..hi of the k votes; up to per_problem of the
+majority solutions are kept (distinct texts, in sample order). Uses only the model's own votes,
+never gold answers. --per_problem 0 keeps every majority solution. A JSON summary goes to stdout.
+"""
+import argparse
+import json
+from collections import Counter
+from pathlib import Path
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("samples")
+    ap.add_argument("out")
+    ap.add_argument("--lo", type=int, default=5)
+    ap.add_argument("--hi", type=int, default=7)
+    ap.add_argument("--per_problem", type=int, default=2)
+    a = ap.parse_args()
+    rows = [json.loads(l) for l in Path(a.samples).read_text().splitlines() if l]
+    kept, nq, hist = [], 0, Counter()
+    for r in rows:
+        if not (a.lo <= r["agree"] <= a.hi) or r["majority"] is None:
+            continue
+        nq += 1
+        seen, got = set(), 0
+        for i in r["majority_idx"]:
+            t = r["texts"][i]
+            if t in seen:
+                continue
+            seen.add(t)
+            kept.append(dict(problem=r["problem"], solution=t))
+            got += 1
+            if a.per_problem and got >= a.per_problem:
+                break
+        hist[r["agree"]] += 1
+    Path(a.out).parent.mkdir(parents=True, exist_ok=True)
+    Path(a.out).write_text("\n".join(json.dumps(x) for x in kept) + "\n")
+    print(json.dumps(dict(samples=len(rows), kept_questions=nq, kept_pairs=len(kept), lo=a.lo, hi=a.hi,
+                          per_problem=a.per_problem, by_agree=dict(sorted(hist.items())))), flush=True)
+
+
+if __name__ == "__main__":
+    main()

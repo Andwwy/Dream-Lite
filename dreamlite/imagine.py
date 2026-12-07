@@ -39,6 +39,7 @@ def main():
     ap.add_argument("--oversample", type=float, default=1.8, help="prompts per wanted problem")
     ap.add_argument("--model", default=BASE)
     ap.add_argument("--max_tokens", type=int, default=300)
+    ap.add_argument("--save_raw", action="store_true", help="also write <tag>.raw.jsonl: every completion, its finish reason and fate")
     ap.add_argument("--out", default="/workspace/runs/dream")
     a = ap.parse_args()
 
@@ -62,20 +63,27 @@ def main():
         test_grams |= ngrams(r["question"])
     seen = {key(r["problem"]) for r in train}
     drop = dict(empty_or_short=0, too_long_or_cut_off=0, duplicate=0, test_overlap=0)
-    problems = []
+    problems, raw = [], []
     for ((text, finish),) in texts:
         p = text.strip()
+        fate = "kept"
         if len(p) < 20:
-            drop["empty_or_short"] += 1
+            fate = "empty_or_short"
         elif len(p) > 1000 or finish == "length":
-            drop["too_long_or_cut_off"] += 1
+            fate = "too_long_or_cut_off"
         elif key(p) in seen:
-            drop["duplicate"] += 1
+            fate = "duplicate"
         elif ngrams(p) & test_grams:
-            drop["test_overlap"] += 1
+            fate = "test_overlap"
         else:
             seen.add(key(p))
             problems.append(p)
+        if fate != "kept":
+            drop[fate] += 1
+        if a.save_raw:
+            raw.append(dict(text=text, finish=finish, fate=fate))
+    if a.save_raw:
+        (out / f"{a.tag}.raw.jsonl").write_text("\n".join(json.dumps(x) for x in raw) + "\n")
     valid = len(problems)
     problems = problems[:a.n]
     (out / f"{a.tag}.problems.jsonl").write_text("\n".join(json.dumps(dict(problem=p)) for p in problems) + "\n")

@@ -31,6 +31,8 @@ def main():
     ap.add_argument("--subdir", default="b3")
     ap.add_argument("--limit", type=int, help="first N questions only (for testing)")
     ap.add_argument("--max_tokens", type=int, default=1024)
+    ap.add_argument("--save_samples", action="store_true",
+                    help="also write <tag>.samples.jsonl: every sampled solution and its extracted answer")
     ap.add_argument("--out", default="/workspace/runs/baselines")
     a = ap.parse_args()
 
@@ -48,9 +50,13 @@ def main():
 
     t1 = time.time()
     lo, hi = a.k // 2 + 1, a.k - 1
-    hist, right, kept, recs = Counter(), defaultdict(int), [], []
+    hist, right, kept, recs, samples = Counter(), defaultdict(int), [], [], []
     for r, ts in zip(rows, texts):
-        maj, idx = vote([normalize(extract_math(t)) for t in ts])
+        answers = [normalize(extract_math(t)) for t in ts]
+        maj, idx = vote(answers)
+        if a.save_samples:
+            samples.append(dict(problem=r["problem"], majority=maj, agree=len(idx), majority_idx=idx,
+                                answers=answers, texts=[t.strip() for t in ts]))
         ok = equiv(maj, normalize(r["answer"])) if has_gold else None
         hist[len(idx)] += 1
         right[len(idx)] += bool(ok)
@@ -61,6 +67,8 @@ def main():
             kept += [dict(problem=r["problem"], solution=ts[i].strip()) for i in idx[:2]]
     (out / f"{a.tag}.all.jsonl").write_text("\n".join(json.dumps(x) for x in recs) + "\n")
     (out / f"{a.tag}.kept.jsonl").write_text("\n".join(json.dumps(x) for x in kept) + "\n")
+    if a.save_samples:
+        (out / f"{a.tag}.samples.jsonl").write_text("\n".join(json.dumps(x) for x in samples) + "\n")
     n_kept = sum(x["kept"] for x in recs)
     summary = dict(questions=len(rows), kept_questions=n_kept, kept_pairs=len(kept),
                    unanimous=hist[a.k], no_majority=sum(v for c, v in hist.items() if c < lo),
