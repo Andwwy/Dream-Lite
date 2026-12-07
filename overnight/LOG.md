@@ -87,3 +87,7 @@
   half was already null). Added 010a/010b = training seed 1 of the format-only control (009) and of the
   matched vote filter (010). Remaining after that: 011 (2 passes), 012 (lr 5e-5), 013 (lr 2e-4),
   016 (band 5-8), 017 (4 solutions/problem).
+
+## 05:38 009 format-only control (votes ignored), 1 pass s0: dev 45.2, gsmdev 83.8 (answered 220, unanswered 6/40)
+- Indistinguishable from every vote-filtered run so far (45.2-45.6). Note: the glob runs 010a/010b before 010
+  (locale collation ignores "_"); harmless.
