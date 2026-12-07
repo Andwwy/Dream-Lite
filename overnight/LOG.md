@@ -46,3 +46,10 @@
   one vs many solutions, filter bands and the format-only control from the rr1 samples.
 - Imagine cut-off cause (pod, from hard.raw): complete problem, blank line, then a solution with no
   "Solution" marker, so no stop string fires. 007 will measure it on default seeds.
+
+## 04:20 pod results read (night-1 seed floor)
+- Pod b0 dev 45.8; n1 1 pass raw seeds: 45.8/44.8/45.8; curated: 47.0/46.4/45.2. Every run loses 2-9
+  b0-answered problems and gains 4-8 of the 43 unanswered. Hard seeds: no help; passes 2-3 hurt.
+- Training-seed spread at 1 pass is about +-1 dev point. So on the T4 one seed per variant can only detect
+  effects >= ~2.5 points; I will seed-replicate whatever looks best.
+- 006 (rr1 rehearse, 13,368 samples) is still running at 61 min: T4 generation is far slower than hoped.
