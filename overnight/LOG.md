@@ -115,3 +115,8 @@
 ## 06:36 011 longest 2 majority solutions (rr1 5-7, curated) s0: dev 45.4 (answered 223 = -6), gsmdev 85.0 (+1.6), dev_len 207 (first-2: 192)
 - Longer targets do make outputs longer, and gsmdev rises, but dev falls 2.6 vs the first-2 pick at the same
   seed. Not supportive of 'short targets cause the damage' on MATH; seed 1 (014) still queued.
+
+## 06:50 011b rr1_57fm seed 2: dev 45.2 (answered 223 = -6), gsmdev 84.4
+- rr1_57fm over 3 training seeds: dev 48.0/47.2/45.2 = 46.8 +- 1.4 (+1.0 vs b0_t4), answered +7/+3/-6,
+  gsmdev 82.8/83.2/84.4 = 83.5 (+0.1). The seed-0 peak was mostly seed luck, as the pod warned.
+  Vote filter minus format control (2 seeds, 44.5): +2.3 dev; suggestive, not established.
