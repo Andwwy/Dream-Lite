@@ -15,3 +15,6 @@ results/overnight_pod/**/outputs/
 results/overnight_pod/**/*.samples.jsonl
 results/overnight_pod/**/*.raw.jsonl
 results/overnight_pod/**/adapters/
+results/overnight_pod/**/*.greedy.jsonl
+results/overnight_pod/logs/
+results/overnight_pod/nights/big_c0?.jsonl
