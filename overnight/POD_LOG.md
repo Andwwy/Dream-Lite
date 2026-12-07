@@ -127,3 +127,18 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
 - Train on top of the merged night-1 model, budget T (3,919 pairs): dev by pass 43.2 / 44.6 / 45.0, final 41.6;
   gsmdev 83.0 / 82.0 / 82.4 / 81.2 (start model 86.4). Night 2 adds nothing over night 1 on dev and gives back
   the start model's gsmdev lead. One seed; not followed up (no lead to chase).
+
+## 07:05 dose curve on the big-night pairs (065; 3 seeds each; 1 pass of big.57 = 703k tokens)
+| tokens | dev | vs B0 [95% CI] | answered Δ [CI] | unanswered Δ | gsmdev | vs B0 |
+|---|---|---|---|---|---|---|
+| 100k (~33 steps, all inside the 30-step warmup) | 47.3 ± 0.6 | +1.5 [-1.5, +4.6] | +3.7 [-11, +19] | +4.0 | 85.2 ± 1.2 | +2.2 [-0.7, +5.1] |
+| 200k | 46.7 ± 1.7 | +0.9 [-2.0, +3.7] | -1.0 [-15, +13] | +5.3 | 83.8 ± 1.4 | +0.8 |
+| 350k | 44.9 ± 0.8 | -0.9 | -9.7 | +5.0 | 82.8 ± 0.5 | -0.2 |
+| 703k (pass 1) | 45.3 ± 0.6 | -0.5 | -7.3 | +4.7 | 82.6 ± 1.6 | -0.4 |
+| 1.41M | 44.1 ± 1.2 | -1.7 | -14.3 | +6.0 | 82.1 ± 0.4 | -0.9 |
+| 2.11M | 43.0 ± 1.9 | -2.8 | -20.7 | +6.7 | 80.9 ± 1.6 | -2.1 |
+| control 200k | 45.6 ± 0.7 | -0.2 | -5.7 | +4.7 | 84.1 ± 0.9 | +1.1 |
+- A monotone dose-response: the less training the better, down to 100k tokens. 100k is the only setting with a
+  positive answered net on 3 seeds, but it is one of ~15 configurations looked at, so its +1.5 dev is selection-
+  biased and well inside noise. Queued 072: 5 more seeds at 100k, matched control at 100k, and 50k; 073: night-1
+  pairs at 100k (diversity at equal low dose).
