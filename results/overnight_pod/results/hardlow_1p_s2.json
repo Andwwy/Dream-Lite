@@ -1,0 +1,40 @@
+{
+  "train": {
+    "steps": 34,
+    "train_tokens": 91327,
+    "epoch_tokens": 91327,
+    "examples": 529,
+    "epochs_done": 1.0,
+    "seconds": 8.9,
+    "tokens_per_s": 10316,
+    "loss_first": 0.2971,
+    "loss_last": 0.2321,
+    "lr": 0.0001,
+    "batch_tokens": 3000,
+    "trainable_params": 17432576,
+    "peak_gpu_gb": 15.2,
+    "base": "Qwen/Qwen3-1.7B-Base",
+    "dtype": "bfloat16",
+    "seed": 2,
+    "rank": 16,
+    "alpha": 32,
+    "data": "/workspace/runs/overnight/nights/hard.low.jsonl",
+    "replay_examples": 0,
+    "total_seconds": 9.3
+  },
+  "dev": {
+    "accuracy": 47.0,
+    "n": 500,
+    "no_answer": 28,
+    "k": 1,
+    "style": "boxed",
+    "model": "/root/merged/hardlow_1p_s2",
+    "total_seconds": 16.1,
+    "seconds": 14.9,
+    "sequences": 500,
+    "output_tokens": 95965,
+    "output_tokens_per_s": 6462,
+    "mean_output_tokens": 191.9,
+    "hit_max_tokens": 0.046
+  }
+}

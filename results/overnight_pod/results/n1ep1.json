@@ -1,0 +1,32 @@
+{
+  "dev": {
+    "accuracy": 45.8,
+    "n": 500,
+    "no_answer": 27,
+    "k": 1,
+    "style": "boxed",
+    "model": "/root/merged/n1ep1",
+    "total_seconds": 15.8,
+    "seconds": 14.8,
+    "sequences": 500,
+    "output_tokens": 97043,
+    "output_tokens_per_s": 6574,
+    "mean_output_tokens": 194.1,
+    "hit_max_tokens": 0.044
+  },
+  "gsmdev": {
+    "accuracy": 84.8,
+    "n": 500,
+    "no_answer": 0,
+    "k": 1,
+    "style": "boxed",
+    "model": "/root/merged/n1ep1",
+    "total_seconds": 10.3,
+    "seconds": 7.7,
+    "sequences": 500,
+    "output_tokens": 53504,
+    "output_tokens_per_s": 6938,
+    "mean_output_tokens": 107.0,
+    "hit_max_tokens": 0.002
+  }
+}

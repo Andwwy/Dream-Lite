@@ -1,0 +1,25 @@
+{
+  "train": {
+    "steps": 738,
+    "train_tokens": 2117303,
+    "epoch_tokens": 702941,
+    "examples": 4512,
+    "epochs_done": 3.01,
+    "seconds": 190.2,
+    "tokens_per_s": 11132,
+    "loss_first": 0.3119,
+    "loss_last": 0.2123,
+    "lr": 0.0001,
+    "batch_tokens": 3000,
+    "trainable_params": 17432576,
+    "peak_gpu_gb": 15.5,
+    "base": "Qwen/Qwen3-1.7B-Base",
+    "dtype": "bfloat16",
+    "seed": 1,
+    "rank": 16,
+    "alpha": 32,
+    "data": "/workspace/runs/overnight/nights/big.57.jsonl",
+    "replay_examples": 0,
+    "total_seconds": 191.0
+  }
+}
