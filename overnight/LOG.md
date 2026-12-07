@@ -78,3 +78,12 @@
 - Cause: the stop strings assume the few-shot format continues; the model switches to markdown/chat format.
   Fix the cause: stop at the first blank line (the pod's `--stop_par`), or keep the text before the first
   blank line of a cut completion. Raising the cap would only keep more junk. Confirms the pod's reading.
+
+## 05:30 008 n1 curated (first_match) 1 pass s0: dev 45.2, gsmdev 83.2 (answered 221/460 = -8, unanswered 5/40)
+- Pod (04:37) finds the answered-subset net ranges -10..+6 across training seeds of one recipe: single-seed
+  knob tests detect only large effects. So I cut the single-seed sweep to the knobs with a real prior and
+  spend the time on seeds of the key comparison instead:
+  removed 014 (1 sol x 2 passes), 015 (band 4-7: analysis predicts worse), 018/019 (rank), 020 (quarter pass:
+  half was already null). Added 010a/010b = training seed 1 of the format-only control (009) and of the
+  matched vote filter (010). Remaining after that: 011 (2 passes), 012 (lr 5e-5), 013 (lr 2e-4),
+  016 (band 5-8), 017 (4 solutions/problem).
