@@ -142,3 +142,9 @@ Chosen by dev only: (1) rr1_57fm = rr1 votes, agreement 5-7 of 8, first 2 majori
 control (same samples, votes ignored), which is needed to interpret (1); (3) b0_t4. Test sets: math500 and
 gsm8k, evaluated in the same job as dev for each fresh training seed (042-049), paired against b0_t4.
 Not chosen: longest targets, lr 5e-5, half pass, night-1 variants (all <= 46.2 on dev, single seeds).
+
+## 07:45 Colab refuses a GPU: "Cannot connect to GPU backend ... due to usage limits". Night over on the T4.
+- Closed the dialog (did not connect without a GPU, did not buy anything). Pushed colab/STOP. The queued
+  jobs 030 and 041-049 never ran; they stay in colab/queue/ as a ready-made plan for the vote-vs-format
+  question with test sets. No test-set number exists for any T4 fine-tune; the pre-registered final check
+  above was not executed.
