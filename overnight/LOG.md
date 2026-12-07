@@ -102,3 +102,12 @@
   the first 2. Queued 011 (s0) and 014 (s1). Removed the 2-pass job (pod's dose curves cover amount).
 - RESULT lines now carry `dev_len` (mean output tokens). b0_t4's length was not printed; the 4090 b0 dev
   mean was 215.5 tokens, fine-tuned T4 runs so far 186-199.
+
+## 06:22 010 rr1 vote filter 5-7 curated, seed 0: dev 48.0 (+2.2), gsmdev 82.8 (answered 236 = +7, unanswered 4)
+- rr1_57fm, 2 seeds: dev 47.6 (+1.8), answered +7/+3, gsmdev 83.0 (-0.4).
+- Format-only control on the same samples, 2 seeds: dev 44.5 (-1.3), answered -9/-12, gsmdev 84.2 (+0.8).
+  Vote filter minus format control: +3.1 dev, +16 answered problems on average. First sign that the votes,
+  not only the format, carry signal. But night-1 votes (n1fm, same filter, T4 s0) gave 45.2, and the pod's
+  n1fm seeds gave 47.0/46.4/45.2: rr1's edge over n1 may be luck of the sampled targets.
+- Re-based the lr jobs on rr1_57fm (012 lr 5e-5, 013 lr 2e-4), added 011b = seed 2 of rr1_57fm, and
+  015 = rr1 5-7 AND night-1 >= 5 with the same majority (two independent votes; `refilter --agree_with`).

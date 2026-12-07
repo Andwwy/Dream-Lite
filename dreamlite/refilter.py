@@ -28,10 +28,22 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--pick", default="first", choices=["first", "longest"],
                     help="which majority solutions to keep: in sample order, or the longest first")
+    ap.add_argument("--agree_with", help="another vote record (jsonl of problem, majority, agree): keep only "
+                    "problems whose majority there has >= --agree_min votes and the same answer")
+    ap.add_argument("--agree_min", type=int, default=5)
     a = ap.parse_args()
     rng = random.Random(a.seed)
     rows = [json.loads(l) for l in Path(a.samples).read_text().splitlines() if l]
     rows = [r for r in rows if a.lo <= r["agree"] <= a.hi and r["majority"] is not None]
+    if a.agree_with:
+        from .answers import equiv
+        other = {}
+        for l in Path(a.agree_with).read_text().splitlines():
+            if l:
+                o = json.loads(l)
+                other[o["problem"]] = o
+        rows = [r for r in rows if r["problem"] in other and other[r["problem"]]["agree"] >= a.agree_min
+                and other[r["problem"]]["majority"] is not None and equiv(other[r["problem"]]["majority"], r["majority"])]
     if a.max_problems and len(rows) > a.max_problems:
         rows = rng.sample(rows, a.max_problems)
     kept, nq, hist = [], 0, Counter()
