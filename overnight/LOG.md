@@ -53,3 +53,11 @@
 - Training-seed spread at 1 pass is about +-1 dev point. So on the T4 one seed per variant can only detect
   effects >= ~2.5 points; I will seed-replicate whatever looks best.
 - 006 (rr1 rehearse, 13,368 samples) is still running at 61 min: T4 generation is far slower than hoped.
+
+## 04:43 006 rr1 rehearse finished (80 min)
+- T4 vLLM fp16 throughput: 452 output tok/s at k=8 (4090 bf16: 8,298) -> ~18x slower. Generation is
+  the expensive thing on the T4; a dev+gsmdev eval is ~5-6 min of generation.
+- rr1 (seed 1, 1,671 night-1 problems with >=3/8 seed-0 agreement): 574 kept at 5-7 (236/188/150 at
+  5/6/7), 118 unanimous, 979 no majority. Night 1 kept 594 from all 4,000, so almost every keepable
+  problem is in the >=3 subset, and fresh votes keep about as many. Its training step OOMed (old commit);
+  010 trains the curated version of the same filter.

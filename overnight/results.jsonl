@@ -1,1 +1,2 @@
 {"job": "001_b0_t4", "commit": "0304488", "tag": "b0_t4", "dev": 45.8, "gsmdev": 83.4, "seconds": 686}
+{"job": "006_rr1_samples", "commit": "74abc42", "tag": "rr1", "rehearse": {"questions": 1671, "kept_questions": 574, "kept_pairs": 1148, "unanimous": 118, "no_majority": 979, "hit_max_tokens": 0.021, "output_tokens_per_s": 452, "total_seconds": 4826.8}, "note": "training step OOM (before grad ckpt); samples saved on Colab"}
