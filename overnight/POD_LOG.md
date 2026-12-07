@@ -142,3 +142,31 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   positive answered net on 3 seeds, but it is one of ~15 configurations looked at, so its +1.5 dev is selection-
   biased and well inside noise. Queued 072: 5 more seeds at 100k, matched control at 100k, and 50k; 073: night-1
   pairs at 100k (diversity at equal low dose).
+
+## 07:20-07:50 null control, fix set, 100k follow-up (072), night-1 at 100k (073), hard seed 2 (075)
+| Config | Seeds | dev | vs B0 [95% CI] | answered Δ [CI] (of 457) | unanswered Δ (of 43) | gsmdev | vs B0 [95% CI] |
+|---|---|---|---|---|---|---|---|
+| big57 100k | 8 | 47.9 ± 1.7 | +2.1 [-0.8, +5.0] | +6.0 [-9, +20] | +4.2 | 85.0 ± 0.9 | +2.0 [-0.8, +4.8] |
+| bigany 100k (matched format-only control) | 3 | 45.9 ± 1.1 | +0.1 [-2.7, +2.9] | -4.3 [-18, +9] | +4.7 | 83.4 ± 0.9 | +0.4 [-2.6, +3.4] |
+| big57 50k | 3 | 43.9 ± 0.6 | -1.9 [-5.1, +1.2] | -13.7 [-29, +1] | +4.0 | 83.7 ± 0.9 | +0.7 |
+| n1 curated 100k | 3 | 47.2 ± 0.3 | +1.4 [-1.5, +4.3] | +2.3 [-12, +16] | +4.7 | 84.2 ± 0.8 | +1.2 |
+| hard 1p | 3 | 46.4 ± 1.4 | +0.6 [-2.3, +3.6] | -1.0 [-16, +13] | +4.0 | 85.2 ± 1.1 | +2.2 [-0.7, +5.0] |
+| hard low 1p | 3 | 46.6 ± 0.9 | +0.8 | -0.3 | +4.3 | (s2 gsmdev pending) | |
+| big fix 1p | 3 | 46.5 ± 0.8 | +0.7 | -0.7 | +4.3 | 84.9 ± 1.8 | +1.9 |
+| big null 200k (own greedy text) | 3 | 44.6 ± 0.5 | -1.2 [-4.1, +1.7] | -9.0 [-23, +5] | +3.0 | 83.3 ± 2.0 | +0.3 |
+- 100k tokens replicated on 5 fresh seeds (dev 49.4 / 48.2 / 47.2 / 50.8 / 45.2, mean 48.2; the first 3 were
+  47.3), so the 3-seed lead was not only a selection artifact on dev. Matched control at 100k: 45.9 (-2.0 vs
+  big57 100k, answered -10 vs big57). Night-1 pairs at 100k: 47.2, so the dose matters more than which night.
+- The null control (training on the base model's own greedy text, 200k) loses 9 answered problems: a measured
+  size for the "any perturbation" bias against B0 on the answered subset.
+- Odd: 50k tokens (17 steps) is worse than both B0 and 100k (43.9). Not explained; the dev landscape at tiny
+  doses is not smooth, which argues for checking on the test sets before believing 100k.
+
+## 07:55 FINAL CHOICE (written before any test-set number; selection on dev + gsmdev only)
+Criterion: highest mean dev + gsmdev over seeds (the same rule used to pick the night-2 start).
+1. **big57 100k** (8 seeds, s0-s7): dev 47.9 + gsmdev 85.0 = 132.9. The single best: also mmlu and mathtest.
+2. **bigany 100k**, its matched format-only control (3 seeds): required comparator for "beats format".
+3. **hard 1p** (hard57_ep1, hard57_1p_s1, hard57_1p_s2): 46.4 + 85.2 = 131.6, narrowly ahead of n1 curated
+   100k (131.4) and big fix 1p (131.4); chosen by the rule, not by preference.
+Test sets: B0 rerun on this stack (math500, gsm8k, mathtest, mmlu); all chosen models math500 + gsm8k; best also
+mathtest + mmlu; the control also mathtest at the end if time allows (tighter paired test vs the control).
