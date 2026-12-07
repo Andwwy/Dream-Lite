@@ -40,6 +40,9 @@ def main():
     ap.add_argument("--model", default=BASE)
     ap.add_argument("--max_tokens", type=int, default=300)
     ap.add_argument("--levels", help="seed only from these MATH levels, e.g. 4,5 (default: all)")
+    ap.add_argument("--stop_par", action="store_true",
+                    help="also stop at the first blank line: 42%% of completions run from the problem straight into a "
+                         "solution with no marker and hit the token cap (pod log 03:35)")
     ap.add_argument("--save_raw", action="store_true", help="also write <tag>.raw.jsonl: every completion, its finish reason and fate")
     ap.add_argument("--out", default="/workspace/runs/dream")
     a = ap.parse_args()
@@ -56,7 +59,7 @@ def main():
     llm = load_llm(a.model)
     t0 = time.time()
     texts, st = generate(llm, prompts, with_finish=True, temperature=1.0, top_p=0.95, max_tokens=a.max_tokens,
-                         stop=STOP, seed=a.seed)
+                         stop=STOP + (["\n\n"] if a.stop_par else []), seed=a.seed)
 
     test_grams = set()
     for r in data.math500():
@@ -91,7 +94,7 @@ def main():
     valid = len(problems)
     problems = problems[:a.n]
     (out / f"{a.tag}.problems.jsonl").write_text("\n".join(json.dumps(dict(problem=p)) for p in problems) + "\n")
-    summary = dict(prompts=len(prompts), valid=valid, used=len(problems), dropped=drop, seed=a.seed,
+    summary = dict(prompts=len(prompts), stop_par=a.stop_par, valid=valid, used=len(problems), dropped=drop, seed=a.seed,
                    model=a.model, total_seconds=round(time.time() - t0, 1), **st)
     update_json(Path(a.out) / "results" / f"{a.tag}.json", imagine=summary)
     print(f"[{a.tag}] imagine: {json.dumps(summary)}", flush=True)

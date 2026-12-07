@@ -16,3 +16,12 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   pick plus numerics noise; on this stack night-1 one-pass dreaming does nothing on dev.
 - Consequence: every comparison here is paired against b0_pod on the same stack, and needs training seeds.
   Queued 015: night-1 1 pass, raw seeds 1-2, curated seeds 0-2 (a few minutes each).
+
+## 03:35 why imagine hits the cap (seen in hard.raw.jsonl; the director's 007 covers it in depth)
+- hard imagine (levels 4-5 seeds): 7,200 prompts -> 3,981 valid; 2,998 (42%) cut off at 300 tokens, 212 duplicates.
+- Reading cut-off completions: the model writes a complete problem, then a blank line, then goes straight into a
+  solution ("To find ...") with no "Solution" marker, so no stop string fires. The problem itself is fine.
+- Also 30 of 3,981 kept hard problems (43 of 4,000 in night 1) carry a solution-like second paragraph
+  ("Here are the solutions to the problems: ...") because a later "Problem:" stopped them after the junk.
+- Added `imagine.py --stop_par` (stop at the first blank line). Not used for the big night, to keep that a
+  one-variable comparison with night 1 (dropped completions do not change the kept distribution much).
