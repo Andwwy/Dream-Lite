@@ -11,6 +11,8 @@ text and answer next to the saved samples, majority answer and agreement.
        majority-of-k beats greedy decoding. Targets: up to per_problem distinct majority samples.
   low  every problem in lo..hi. Target: the greedy solution when its answer equals the majority (a
        low-temperature target, nearly the model's own argmax), else up to per_problem majority samples.
+  null every problem in lo..hi with a greedy answer; target: the greedy solution, votes ignored. Training on
+       the model's own argmax text carries no new information: it measures what any LoRA perturbation does.
 """
 import argparse
 import json
@@ -41,9 +43,17 @@ def build(a):
     rng = random.Random(a.seed)
     rows = [json.loads(l) for l in Path(a.greedy).read_text().splitlines() if l]
     rows = [r for r in rows if a.lo <= r["agree"] <= a.hi]
+    if a.mode == "null":
+        rows = [r for r in rows if r["greedy_answer"] is not None]
+    if a.max_problems and len(rows) > a.max_problems:
+        rows = rng.sample(rows, a.max_problems)
     out, n_fix, n_greedy_target = [], 0, 0
     for r in rows:
         agrees = r["greedy_answer"] is not None and equiv(r["greedy_answer"], r["majority"])
+        if a.mode == "null":
+            out.append(dict(problem=r["problem"], solution=r["greedy"]))
+            n_greedy_target += 1
+            continue
         if a.mode == "fix" and agrees:
             continue
         if a.mode == "low" and agrees:
@@ -77,11 +87,12 @@ def main():
     b = sub.add_parser("build")
     b.add_argument("greedy")
     b.add_argument("out")
-    b.add_argument("--mode", choices=["fix", "low"], required=True)
+    b.add_argument("--mode", choices=["fix", "low", "null"], required=True)
     b.add_argument("--lo", type=int, default=5)
     b.add_argument("--hi", type=int, default=7)
     b.add_argument("--per_problem", type=int, default=2)
     b.add_argument("--seed", type=int, default=0)
+    b.add_argument("--max_problems", type=int)
     a = ap.parse_args()
     solve(a) if a.cmd == "solve" else build(a)
 
