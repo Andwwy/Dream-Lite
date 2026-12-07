@@ -68,3 +68,13 @@
 - T4 timings: train 1 pass (72 steps, 200k tokens) 158 s with grad checkpointing; whole job 805 s.
 
 ## 05:07 006d half a pass: dev 45.4, gsmdev 83.6 (answered 224/460, unanswered 3/40). Also null.
+
+## 05:12 007 imagine cut-off diagnosis (540 prompts, seed 7, default seeds; 191 s on the T4)
+- 48% hit the 300-token cap (night 1: 39%). Of 261 cut completions, 259 contain a blank line, 238 contain
+  "problem" (mostly "### Problem 2:" headers), 82 numbered lists, 53 "solution", 14 a box.
+- Read 12: each is a complete problem, then a blank line, then an unmarked worked solution (or Python code
+  with ```output), then "### Problem 2: ..." in markdown. None of the stop strings ("\nProblem:",
+  "\nSolution") match "### Problem 2:" or an unmarked solution.
+- Cause: the stop strings assume the few-shot format continues; the model switches to markdown/chat format.
+  Fix the cause: stop at the first blank line (the pod's `--stop_par`), or keep the text before the first
+  blank line of a cut completion. Raising the cap would only keep more junk. Confirms the pod's reading.
