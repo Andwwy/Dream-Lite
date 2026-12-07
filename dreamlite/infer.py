@@ -16,6 +16,19 @@ def load_llm(model, max_num_seqs=256):
                max_num_seqs=int(os.environ.get("DREAMLITE_MAX_SEQS", max_num_seqs)))
 
 
+def _line_tqdm(*args, **kwargs):
+    """A progress bar that prints one full line every 2 minutes, so `tail -n 1` of a log shows progress."""
+    import sys
+    from tqdm import tqdm
+
+    class LineTqdm(tqdm):
+        def display(self, msg=None, pos=None):
+            print(self.__str__(), file=sys.stderr, flush=True)
+
+    kwargs.pop("dynamic_ncols", None)
+    return LineTqdm(*args, mininterval=120, ncols=100, **kwargs)
+
+
 def generate(llm, prompts, with_finish=False, **sampling):
     """Returns (list of lists of completion texts, stats dict).
 
@@ -24,7 +37,7 @@ def generate(llm, prompts, with_finish=False, **sampling):
     """
     from vllm import SamplingParams
     t = time.time()
-    outs = llm.generate(prompts, SamplingParams(**sampling))
+    outs = llm.generate(prompts, SamplingParams(**sampling), use_tqdm=_line_tqdm)
     dt = time.time() - t
     comps = [c for o in outs for c in o.outputs]
     n_out = sum(len(c.token_ids) for c in comps)
