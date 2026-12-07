@@ -125,3 +125,20 @@
 - Queued 018 = format-only control seed 2, so the T4 has a matched 3 x 3 seed comparison (vote filter vs format).
 
 ## 07:02 012 lr 5e-5 (rr1_57fm, s0): dev 46.2 (answered 228 = -1), gsmdev 83.2. Between b0 and lr 1e-4 s0 (48.0); within seed noise.
+
+## 07:40 Colab runtime disconnected during 013 (lr 2e-4); restarted the cell (no CAPTCHA). 013's result is lost.
+- 07:20-07:26 a tool outage stopped me; I handed back an interim report and then resumed.
+- Pod 07:05: monotone dose-response on big-night pairs, best at 100k tokens (dev 47.3 +- 0.6, 3 seeds), and at
+  200k the vote filter (46.7) is no better than the matched control (45.6) within noise. My rr1 vote-vs-control
+  gap (+2.3 dev, 3 vs 2 seeds) is the one disagreeing result, so the rest of the night settles it.
+- Removed 013-018. New queue: 030 b0_t4 test; 041 rebuild rr1 samples if the VM was recycled (80 min);
+  then interleaved arms: 042 vote s0, 043 format s0, 044 vote s1, 045 format s1, 046/047 vote/format at
+  100k tokens (dev only), 048 vote s2, 049 format s2. Fresh tags (v57_*, fmt_*), so new seeds/new draws are
+  not mixed up with the earlier rr1_57fm/rr1_fmt runs.
+
+### Final-check choice (written before any test-set number exists for any fine-tune)
+Chosen by dev only: (1) rr1_57fm = rr1 votes, agreement 5-7 of 8, first 2 majority solutions, curate
+--first_match, 1 pass, lr 1e-4, r16 (best multi-seed dev: 46.8 over 3 seeds); (2) its matched format-only
+control (same samples, votes ignored), which is needed to interpret (1); (3) b0_t4. Test sets: math500 and
+gsm8k, evaluated in the same job as dev for each fresh training seed (042-049), paired against b0_t4.
+Not chosen: longest targets, lr 5e-5, half pass, night-1 variants (all <= 46.2 on dev, single seeds).

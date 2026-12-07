@@ -79,3 +79,19 @@ rr1_samples() {
       --questions overnight/data/n1_agree3plus.jsonl --subdir nights --out $R --save_samples
   echo $R/nights/rr1.samples.jsonl
 }
+
+# rr1_data vote|fmt: the two arms of the vote-vs-format comparison, built from the rr1 samples if missing.
+#   vote: agreement 5-7 of 8, first 2 majority solutions; fmt: votes ignored, 594 random problems,
+#   2 random answered samples each. Both cleaned with curate --first_match. Prints the path.
+rr1_data() {
+  local S; S=$(rr1_samples | tail -n 1)
+  if [ "$1" = vote ]; then
+    [ -s $R/nights/rr1_57fm.jsonl ] || { $PY -m dreamlite.refilter $S $R/nights/rr1_57.raw.jsonl --lo 5 --hi 7 --per_problem 2 >&2
+      $PY -m dreamlite.curate $R/nights/rr1_57.raw.jsonl $R/nights/rr1_57fm.jsonl --first_match >&2; }
+    echo $R/nights/rr1_57fm.jsonl
+  else
+    [ -s $R/nights/rr1_fmt.jsonl ] || { $PY -m dreamlite.refilter $S $R/nights/rr1_fmt.raw.jsonl --lo 0 --hi 8 --any_sample --max_problems 594 --per_problem 2 >&2
+      $PY -m dreamlite.curate $R/nights/rr1_fmt.raw.jsonl $R/nights/rr1_fmt.jsonl --first_match >&2; }
+    echo $R/nights/rr1_fmt.jsonl
+  fi
+}
