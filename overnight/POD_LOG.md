@@ -170,3 +170,11 @@ Criterion: highest mean dev + gsmdev over seeds (the same rule used to pick the 
    100k (131.4) and big fix 1p (131.4); chosen by the rule, not by preference.
 Test sets: B0 rerun on this stack (math500, gsm8k, mathtest, mmlu); all chosen models math500 + gsm8k; best also
 mathtest + mmlu; the control also mathtest at the end if time allows (tighter paired test vs the control).
+
+## 08:52 hard night 2 (080: levels 4-5 seeds, --stop_par, 8,000 problems); final check started
+- `--stop_par` works: 14,400 prompts -> 13,247 valid (92%; without it 55%), 1.4% cut off, mean completion 73 tokens.
+- rehearse: only 815 of 8,000 kept (10.2%), 7,067 with no majority: problems that used to be cut off are harder
+  or worse posed. 43 min of generation (longer solutions).
+- 1 pass, 3 seeds: dev 44.8 / 46.2 / 44.2 (mean 45.1), gsmdev 85.0 / 83.4 / 85.2 (84.5). No gain; the hard-night
+  gsmdev lead does not carry over to fresh hard dreams. hard low 1p seed 2 finished too (in pod_results).
+- 090_final started 08:52 with the choice written at 07:55.
