@@ -76,3 +76,27 @@ eval_adapter() {
   eval_model "$tag" "$M/$tag" "$sets"; result "$tag" "${NOTE:-}"
   [ -n "${KEEP_MERGED:-}" ] || rm -rf "$M/$tag"
 }
+
+# sweep <tag> <pairs.jsonl> <N|T> [train.py args...]: train N passes (or the fixed budget $T tokens when
+# the third argument is T), saving every completed pass. The learning rate is constant after warmup, so
+# pass k of a sweep is exactly a k-pass run with the same seed. Scores every saved pass (<tag>_ep<k>) and
+# the final adapter (<tag>_fin) on dev,gsmdev. env BASE_MODEL, NOTE
+sweep() {
+  local tag=$1 pairs=$2 ep=$3; shift 3
+  local base=${BASE_MODEL:-$BASE} lim
+  if [ "$ep" = T ]; then lim="--budget_tokens $T"; else lim="--epochs $ep"; fi
+  has "$tag" train || { step "train $tag ($ep)"; $PY -m dreamlite.train --data "$pairs" --tag "$tag" --base "$base" --out $O $lim --save_epochs "$@"; }
+  for ad in $(ls $O/adapters/$tag.ep*.pt 2>/dev/null | sort -V) $O/adapters/$tag.pt; do
+    local k=${ad##*/$tag.}; k=${k%.pt}
+    if [ "$ad" = "$O/adapters/$tag.pt" ]; then [ "$ep" = T ] || continue; k=fin; fi
+    [ -e $O/results/${tag}_$k.json ] || cp $O/results/$tag.json $O/results/${tag}_$k.json
+    step "eval ${tag}_$k"; NOTE="${NOTE:-} [$k of $ep]" eval_adapter "${tag}_$k" "$ad"
+  done
+}
+
+# filt <samples> <out> [refilter args]: refilter + curate --first_match (cut after the answer, drop dups)
+filt() {
+  local s=$1 out=$2; shift 2
+  $PY -m dreamlite.refilter "$s" "${out%.jsonl}.raw.jsonl" "$@"
+  $PY -m dreamlite.curate "${out%.jsonl}.raw.jsonl" "$out" --first_match --per_problem 2
+}
