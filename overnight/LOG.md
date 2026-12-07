@@ -61,3 +61,8 @@
   5/6/7), 118 unanimous, 979 no majority. Night 1 kept 594 from all 4,000, so almost every keepable
   problem is in the >=3 subset, and fresh votes keep about as many. Its training step OOMed (old commit);
   010 trains the curated version of the same filter.
+
+## 04:58 006a n1 raw, 1 pass, s0 on the T4: dev 45.6, gsmdev 83.6 (b0_t4 45.8 / 83.4)
+- b0_t4 answers 460 of 500 dev problems (229 right). n1: 226/460 answered (-3), 2/40 unanswered (+2).
+  Same picture as the pod: one pass of night-1 dreaming does nothing on dev.
+- T4 timings: train 1 pass (72 steps, 200k tokens) 158 s with grad checkpointing; whole job 805 s.
