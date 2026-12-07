@@ -9,3 +9,9 @@ results/dream/outputs/
 results/fixes/outputs/
 results/fixes/replay.jsonl
 results/fixes/run.log
+
+# overnight pod: per-example outputs and large files stay off git
+results/overnight_pod/**/outputs/
+results/overnight_pod/**/*.samples.jsonl
+results/overnight_pod/**/*.raw.jsonl
+results/overnight_pod/**/adapters/
