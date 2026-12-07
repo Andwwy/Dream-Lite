@@ -1,15 +1,19 @@
 """Thin wrappers around vLLM offline generation, with throughput bookkeeping."""
 import json
+import os
 import time
 from pathlib import Path
 
 BASE = "Qwen/Qwen3-1.7B-Base"
+# bfloat16 on the RTX 4090. A T4 has no bfloat16 support: set DREAMLITE_DTYPE=float16 there.
+DTYPE = os.environ.get("DREAMLITE_DTYPE", "bfloat16")
 
 
 def load_llm(model, max_num_seqs=256):
     from vllm import LLM
-    return LLM(model=model, dtype="bfloat16", max_model_len=4096, seed=0,
-               gpu_memory_utilization=0.90, max_num_seqs=max_num_seqs)
+    return LLM(model=model, dtype=DTYPE, max_model_len=4096, seed=0,
+               gpu_memory_utilization=float(os.environ.get("DREAMLITE_GPU_FRAC", "0.90")),
+               max_num_seqs=int(os.environ.get("DREAMLITE_MAX_SEQS", max_num_seqs)))
 
 
 def generate(llm, prompts, with_finish=False, **sampling):

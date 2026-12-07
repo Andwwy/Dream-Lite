@@ -79,6 +79,13 @@ def gsm8k(split="test"):
     return rows
 
 
+def gsm_dev(n=500):
+    """n GSM8K train questions (never the four prompt examples), for model selection."""
+    rows = gsm8k("train")
+    shots = {r["question"] for r in random.Random(0).sample(rows, 4)}
+    return random.Random(1).sample([r for r in rows if r["question"] not in shots], n)
+
+
 def gsm_prefix():
     """Four fixed GSM8K train examples; calculator marks removed, ending 'The answer is N.'"""
     shots = random.Random(0).sample(gsm8k("train"), 4)

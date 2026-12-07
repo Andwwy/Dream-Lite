@@ -1,4 +1,4 @@
-"""Accuracy on MATH dev, MATH-500, the full MATH test set (mathtest) and GSM8K with vLLM.
+"""Accuracy on MATH dev, MATH-500, the full MATH test set (mathtest), GSM8K and gsmdev with vLLM.
 
   python -m dreamlite.evaluate --model Qwen/Qwen3-1.7B-Base --tag b0 --sets math500,gsm8k
   python -m dreamlite.evaluate --model Qwen/Qwen3-1.7B-Base --tag b1 --sets math500,gsm8k --k 8
@@ -49,8 +49,8 @@ def main():
                 recs.append(dict(pred=pred, gold=gold, correct=equiv(pred, gold), answers=answers,
                                  level=r.get("level"), subject=r.get("subject") or r.get("type"),
                                  text=ts[0]))
-        elif name == "gsm8k":
-            rows = data.gsm8k("test")
+        elif name in ("gsm8k", "gsmdev"):
+            rows = data.gsm8k("test") if name == "gsm8k" else data.gsm_dev()
             gp = data.gsm_prefix()
             texts, st = generate(llm, [data.gsm_prompt(gp, r["question"]) for r in rows],
                                  max_tokens=512, stop=data.GSM_STOP, **sampling)

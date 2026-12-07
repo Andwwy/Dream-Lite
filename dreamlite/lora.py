@@ -10,6 +10,8 @@ import time
 import torch
 import torch.nn as nn
 
+from .infer import DTYPE
+
 TARGETS = ("q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj")
 
 
@@ -87,6 +89,8 @@ def train(model, tok, wrapped, pairs, *, seed, lr=1e-4, batch_tokens=3000, warmu
     epoch_tokens = sum(len(ids) for ids, _ in data)
     rng = random.Random(seed)
     pad = tok.pad_token_id if tok.pad_token_id is not None else 0
+    amp = getattr(torch, DTYPE)
+    scaler = torch.amp.GradScaler("cuda", enabled=amp == torch.float16)
     model.train()
     step, seen, losses, t0, epoch = 0, 0, [], time.time(), 0
     done = False
@@ -101,14 +105,16 @@ def train(model, tok, wrapped, pairs, *, seed, lr=1e-4, batch_tokens=3000, warmu
                 g["lr"] = lr * min(1.0, (step + 1) / warmup)
             # Logits only where there is a label: the vocabulary is 152k wide, so logits for
             # prompt and padding positions would dominate GPU memory.
-            with torch.autocast("cuda", dtype=torch.bfloat16):
+            with torch.autocast("cuda", dtype=amp):
                 h = model.base_model(input_ids=x, attention_mask=mask).last_hidden_state[:, :-1]
                 tgt = y[:, 1:]
                 sel = tgt != -100
                 loss = nn.functional.cross_entropy(head(h[sel]).float(), tgt[sel])
-            loss.backward()
+            scaler.scale(loss).backward()
+            scaler.unscale_(opt)
             torch.nn.utils.clip_grad_norm_(params, 1.0)
-            opt.step()
+            scaler.step(opt)
+            scaler.update()
             opt.zero_grad(set_to_none=True)
             step += 1
             seen += int(mask.sum())

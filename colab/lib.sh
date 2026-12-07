@@ -1,0 +1,55 @@
+# Helpers for Colab jobs. Sourced by every job in colab/queue/.
+# Everything a job writes goes under $R on the Colab disk; nothing here uses gold answers for training.
+set -euo pipefail
+export HF_HOME=/content/hf
+export DREAMLITE_DTYPE=${DREAMLITE_DTYPE:-float16}     # a T4 has no bfloat16
+PY=/content/venv/bin/python
+R=/content/runs                                        # results/, adapters/, nights/, outputs/, logs/
+M=/content/merged
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+BASE=Qwen/Qwen3-1.7B-Base
+NIGHT1=$REPO/results/dream/nights/dream_s0_n1.kept.jsonl   # night 1, seed 0 (made on the RTX 4090)
+cd "$REPO"
+mkdir -p $R/results $R/adapters $R/logs $M
+
+has() { $PY -c "import json,sys; sys.exit(0 if sys.argv[2] in json.load(open(sys.argv[1])) else 1)" "$R/results/$1.json" "$2" 2>/dev/null; }
+
+# result <tag>: one RESULT line with every score and the training facts for that tag
+result() {
+  $PY - "$R/results/$1.json" "$1" <<'PYEOF'
+import json, sys
+d, o = json.load(open(sys.argv[1])), dict(tag=sys.argv[2])
+for k in ("dev", "gsmdev", "math500", "gsm8k", "mathtest", "mmlu"):
+    if k in d:
+        o[k] = d[k]["accuracy"]
+if "train" in d:
+    o["train"] = {k: d["train"].get(k) for k in ("examples", "epochs_done", "steps", "lr", "rank", "loss_first", "loss_last", "seconds")}
+for k in ("imagine", "rehearse"):
+    if k in d:
+        o[k] = {x: d[k].get(x) for x in ("prompts", "valid", "used", "questions", "kept_questions", "kept_pairs", "unanimous", "no_majority", "hit_max_tokens", "output_tokens_per_s", "total_seconds") if x in d[k]}
+print("RESULT " + json.dumps(o))
+PYEOF
+}
+
+# eval_model <tag> <model name or dir> [sets]   sets default: dev,gsmdev (selection sets, not test sets)
+eval_model() {
+  local tag=$1 model=$2 sets=${3:-dev,gsmdev} todo=""
+  for s in ${sets//,/ }; do has "$tag" "$s" || todo="$todo,$s"; done
+  [ -z "$todo" ] || $PY -m dreamlite.evaluate --model "$model" --tag "$tag" --sets "${todo#,}" --out $R
+  result "$tag"
+}
+
+# train_dev <tag> <pairs.jsonl> [train.py args...]
+#   env: BASE_MODEL (model to train on, default the base model), SETS (default dev,gsmdev),
+#        KEEP_MERGED=1 keeps the merged model in $M/<tag> (needed to start a later night from it)
+train_dev() {
+  local tag=$1 pairs=$2; shift 2
+  local base=${BASE_MODEL:-$BASE} sets=${SETS:-dev,gsmdev} need=0
+  has "$tag" train || $PY -m dreamlite.train --data "$pairs" --tag "$tag" --base "$base" --out $R "$@"
+  for s in ${sets//,/ }; do has "$tag" "$s" || need=1; done
+  if [ $need = 1 ] || [ -n "${KEEP_MERGED:-}" ]; then
+    [ -d "$M/$tag" ] || $PY -m dreamlite.merge --adapter "$R/adapters/$tag.pt" --base "$base" --out "$M/$tag"
+  fi
+  eval_model "$tag" "$M/$tag" "$sets"
+  [ -n "${KEEP_MERGED:-}" ] || rm -rf "$M/$tag"
+}

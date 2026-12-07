@@ -11,6 +11,7 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--adapter", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--base", default=BASE)
     a = ap.parse_args()
-    merge(BASE, a.adapter, a.out)
+    merge(a.base, a.adapter, a.out)
     print(f"merged {a.adapter} -> {a.out}")
