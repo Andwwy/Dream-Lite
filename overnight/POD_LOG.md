@@ -54,3 +54,16 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
   decoding toward the noisier sampling distribution. Test (035, `dreamlite/greedy.py`): same hard problems with
   (a) greedy solutions as targets where greedy agrees with the majority, (b) only problems where greedy and
   majority disagree (the cases where majority-of-8 beats greedy, the only place a label adds information).
+
+## 04:35 greedy-target test (hard night) and how noisy the answered-subset number is
+- hard fix (only the 99 problems where greedy != majority, 197 pairs; ~13 optimizer steps): dev 46.2 / 44.6
+  (answered -3 / -10, s0/s1). hard low (greedy text as target where it agrees with the majority): 45.6 (-6).
+  Neither removes the answered-subset loss, so T=0.8 sample noise is not its main cause.
+- Churn (`flips`, dev answered problems, vs b0_pod): every 1-pass fine-tune flips 29-42 right->wrong and 21-34
+  wrong->right; the net (-2 to -10) is the small difference of two large numbers. Even the 13-step hardfix run
+  flips 55 problems. Across 11 runs the answered nets have mean about -6 and sd about 3, i.e. the same problems
+  flip in every run: of b0_pod's correct answered problems, 30 are right in at most 5 of 11 fine-tunes; of its
+  wrong ones, 23 are right in at least 6 of 11. b0_pod's single greedy draw sits on the lucky side of the shared
+  marginal problems, so part of the steady -6 is regression to the mean that any perturbation would show.
+  Consequence: answered Δ vs B0 is biased negative by a few problems; the fair test of "dreaming improves
+  reasoning" is a matched format-only control trained the same way (bigany in 050), compared on the answered subset.
