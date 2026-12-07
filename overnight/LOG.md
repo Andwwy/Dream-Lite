@@ -93,3 +93,5 @@
   (locale collation ignores "_"); harmless.
 
 ## 05:53 010a format-only control seed 1: dev 43.8, gsmdev 84.6 (answered 217, unanswered 2/40). Format control 2 seeds: dev 44.5, gsmdev 84.2.
+
+## 06:08 010b rr1 vote filter 5-7 curated, seed 1: dev 47.2 (+1.4), gsmdev 83.2 (answered 232 = +3, unanswered 4/40). One seed; s0 (010) is running.
