@@ -1,0 +1,6 @@
+{"_legend": "hand labels for sample.py kept (seed 0). ill=ill-posed, wrong=majority wrong on a well-posed problem, nontrivial=needs more than ~2 routine steps (roughly MATH level 3+)",
+ "ill": [14, 37, 39, 51, 55, 59],
+ "wrong": [25, 38],
+ "nontrivial": [6, 18, 19, 25, 30, 31, 38, 45, 54],
+ "unan30": {"ill": [26], "minor_wording": [19, 22], "wrong": [], "trivial_all": true},
+ "low30": {"ill": [0, 1, 2, 4, 7, 10, 11, 13, 14, 15, 16, 23, 24, 26], "correct": [3, 8, 9, 12, 17, 19, 20, 21, 27], "wrong": [5, 6, 18, 22, 25, 28, 29]}}

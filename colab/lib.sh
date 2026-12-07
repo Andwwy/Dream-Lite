@@ -22,6 +22,21 @@ d, o = json.load(open(sys.argv[1])), dict(tag=sys.argv[2])
 for k in ("dev", "gsmdev", "math500", "gsm8k", "mathtest", "mmlu"):
     if k in d:
         o[k] = d[k]["accuracy"]
+# Split each selection/test set by whether b0_t4 gave an answer there (analysis.md section 0):
+# gains on the b0-unanswered problems are mostly "learned to finish with a box", not better reasoning.
+import os
+R = os.path.dirname(os.path.dirname(sys.argv[1]))
+for k in ("dev", "gsmdev", "math500", "gsm8k", "mathtest"):
+    fb, ft = f"{R}/outputs/b0_t4.{k}.jsonl", f"{R}/outputs/{sys.argv[2]}.{k}.jsonl"
+    if k in d and os.path.exists(fb) and os.path.exists(ft):
+        b = [json.loads(l) for l in open(fb) if l.strip()]
+        t = [json.loads(l) for l in open(ft) if l.strip()]
+        if len(b) == len(t):
+            ans = [i for i, x in enumerate(b) if x["pred"] is not None]
+            un = [i for i, x in enumerate(b) if x["pred"] is None]
+            o[k + "_split"] = dict(ans_correct=sum(t[i]["correct"] for i in ans), ans_n=len(ans),
+                                   unans_correct=sum(t[i]["correct"] for i in un), unans_n=len(un),
+                                   no_answer=sum(x["pred"] is None for x in t))
 if "train" in d:
     o["train"] = {k: d["train"].get(k) for k in ("examples", "epochs_done", "steps", "lr", "rank", "loss_first", "loss_last", "seconds")}
 for k in ("imagine", "rehearse"):
@@ -52,4 +67,12 @@ train_dev() {
   fi
   eval_model "$tag" "$M/$tag" "$sets"
   [ -n "${KEEP_MERGED:-}" ] || rm -rf "$M/$tag"
+}
+
+# rr1_samples: saved seed-1 rehearsal samples of the 1,671 night-1 problems with >= 3/8 agreement
+# (rebuilt if a recycled VM lost them; about the cost of 006).
+rr1_samples() {
+  [ -s $R/nights/rr1.samples.jsonl ] || $PY -m dreamlite.rehearse --tag rr1 --seed 1 \
+      --questions overnight/data/n1_agree3plus.jsonl --subdir nights --out $R --save_samples
+  echo $R/nights/rr1.samples.jsonl
 }

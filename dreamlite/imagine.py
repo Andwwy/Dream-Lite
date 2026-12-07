@@ -39,17 +39,19 @@ def main():
     ap.add_argument("--oversample", type=float, default=1.8, help="prompts per wanted problem")
     ap.add_argument("--model", default=BASE)
     ap.add_argument("--max_tokens", type=int, default=300)
+    ap.add_argument("--levels", help="seed only from these MATH levels, e.g. 4,5 (default: all)")
     ap.add_argument("--save_raw", action="store_true", help="also write <tag>.raw.jsonl: every completion, its finish reason and fate")
     ap.add_argument("--out", default="/workspace/runs/dream")
     a = ap.parse_args()
 
     out = Path(a.out) / "nights"
     out.mkdir(parents=True, exist_ok=True)
-    train, _ = data.math_train_dev()
+    train, dev = data.math_train_dev()
+    pool = [r for r in train if not a.levels or r.get("level") in {f"Level {x}" for x in a.levels.split(",")}]
     rng = random.Random(a.seed)
     prompts = []
     for _ in range(int(a.n * a.oversample)):
-        seeds = rng.sample(train, 4)
+        seeds = rng.sample(pool, 4)
         prompts.append(HEADER + "".join(f"Problem:\n{s['problem']}\n\n" for s in seeds) + "Problem:\n")
     llm = load_llm(a.model)
     t0 = time.time()
@@ -61,7 +63,9 @@ def main():
         test_grams |= ngrams(r["problem"])
     for r in data.gsm8k("test"):
         test_grams |= ngrams(r["question"])
-    seen = {key(r["problem"]) for r in train}
+    for r in dev:                     # dev is used for selection: no dreamed problem may copy it
+        test_grams |= ngrams(r["problem"])
+    seen = {key(r["problem"]) for r in train + dev}
     drop = dict(empty_or_short=0, too_long_or_cut_off=0, duplicate=0, test_overlap=0)
     problems, raw = [], []
     for ((text, finish),) in texts:
