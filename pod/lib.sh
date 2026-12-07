@@ -52,7 +52,7 @@ PYEOF
 
 # eval_model <tag> <model> [sets]   default sets: dev,gsmdev (selection sets only)
 eval_model() {
-  local tag=$1 model=$2 sets=${3:-dev,gsmdev} todo=""
+  local tag=$1 model=$2 sets=${3:-dev,gsmdev} todo="" s
   for s in ${sets//,/ }; do has "$tag" "$s" || todo="$todo,$s"; done
   [ -z "$todo" ] || $PY -m dreamlite.evaluate --model "$model" --tag "$tag" --sets "${todo#,}" --out $O
 }
@@ -61,7 +61,7 @@ eval_model() {
 #   env: BASE_MODEL (default base), SETS (default dev,gsmdev), KEEP_MERGED=1 keeps $M/<tag>, NOTE
 train_dev() {
   local tag=$1 pairs=$2; shift 2
-  local base=${BASE_MODEL:-$BASE} sets=${SETS:-dev,gsmdev}
+  local base=${BASE_MODEL:-$BASE} sets=${SETS:-dev,gsmdev} s
   has "$tag" train || { step "train $tag"; $PY -m dreamlite.train --data "$pairs" --tag "$tag" --base "$base" --out $O "$@"; }
   [ -d "$M/$tag" ] || $PY -m dreamlite.merge --adapter "$O/adapters/$tag.pt" --base "$base" --out "$M/$tag"
   step "eval $tag $sets"; eval_model "$tag" "$M/$tag" "$sets"
