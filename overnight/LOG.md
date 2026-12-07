@@ -120,3 +120,6 @@
 - rr1_57fm over 3 training seeds: dev 48.0/47.2/45.2 = 46.8 +- 1.4 (+1.0 vs b0_t4), answered +7/+3/-6,
   gsmdev 82.8/83.2/84.4 = 83.5 (+0.1). The seed-0 peak was mostly seed luck, as the pod warned.
   Vote filter minus format control (2 seeds, 44.5): +2.3 dev; suggestive, not established.
+
+## 06:55 pod 3-seed table read: nothing at <= 1 pass differs from B0 on dev; damage grows with tokens; night 2 adds nothing.
+- Queued 018 = format-only control seed 2, so the T4 has a matched 3 x 3 seed comparison (vote filter vs format).
