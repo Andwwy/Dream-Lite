@@ -23,6 +23,8 @@ d, o = json.load(open(sys.argv[1])), dict(tag=sys.argv[2])
 for k in ("dev", "gsmdev", "math500", "gsm8k", "mathtest", "mmlu"):
     if k in d:
         o[k] = d[k]["accuracy"]
+        if "mean_output_tokens" in d[k]:
+            o[k + "_len"] = d[k]["mean_output_tokens"]
 # Split each selection/test set by whether b0_t4 gave an answer there (analysis.md section 0):
 # gains on the b0-unanswered problems are mostly "learned to finish with a box", not better reasoning.
 import os
