@@ -117,3 +117,13 @@ Runner: `pod/worker.sh` runs `/workspace/runs/overnight/queue/*.sh` in name orde
 - Also: big57 seed 2 pass 3 (2.10M tokens) 43.0 vs final (2.12M, 1% more) 44.4: 1% more training moves dev 1.4.
 - Night 2 started 06:07 from hard57_ep1 (best dev+gsmdev of the night-1-style runs: 44.8 + 86.4).
 - Queued 075 (hard 1p seed 2), 080 (hard night 2: levels 4-5 + --stop_par, 8,000 problems, 1 pass x 3 seeds).
+
+## 06:43 night 2 (from hard57_ep1: dev 44.8, gsmdev 86.4), seed 0
+- imagine with the night-1 model: 14,400 prompts -> 10,186 valid; only 17% cut off (base model: 39-42%), but 12%
+  duplicates (base: 8%): the fine-tuned model ends its problems but is less diverse.
+- rehearse: 1,960 of 8,000 kept at 5-7 (24.5%, base 15%), 968 unanimous (12%, base 3%): the model is more
+  self-consistent on its own problems. curate trimmed only 158 of 11,400 majority solutions (base: ~52%):
+  night 1 taught it to stop after the box.
+- Train on top of the merged night-1 model, budget T (3,919 pairs): dev by pass 43.2 / 44.6 / 45.0, final 41.6;
+  gsmdev 83.0 / 82.0 / 82.4 / 81.2 (start model 86.4). Night 2 adds nothing over night 1 on dev and gives back
+  the start model's gsmdev lead. One seed; not followed up (no lead to chase).
