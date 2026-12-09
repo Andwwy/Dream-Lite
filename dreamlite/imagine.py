@@ -58,8 +58,9 @@ def main():
         prompts.append(HEADER + "".join(f"Problem:\n{s['problem']}\n\n" for s in seeds) + "Problem:\n")
     llm = load_llm(a.model)
     t0 = time.time()
+    stop = ["\nProblem:", "\nSolution", "\n\n"] if a.stop_par else STOP
     texts, st = generate(llm, prompts, with_finish=True, temperature=1.0, top_p=0.95, max_tokens=a.max_tokens,
-                         stop=STOP + (["\n\n"] if a.stop_par else []), seed=a.seed)
+                         stop=stop, seed=a.seed)
 
     test_grams = set()
     for r in data.math500():
