@@ -206,3 +206,20 @@ Paired difference from control (seed-averaged per-problem correctness, 95% boots
 - Recipe vs control: mathtest +0.7 (problem-bootstrap CI [+0.3, +1.1]), but the recipe's seeds vary much more
   (mathtest sd 1.07 vs 0.24 for the control). Counting seed variance (8 vs 8 seeds) the difference is
   +0.72 ± 0.38 (t = 1.9), MATH-500 +0.45 ± 0.69. So the vote filter's extra effect is suggestive, not established.
+
+## 2026-12-13 03:35 finishing-targeted set (written before any result)
+- Why: on mathtest the 100k recipe's gain is mostly finishing (+88 of the 572 problems B0 never answers, +17 of
+  the 4,428 it answers). No answer is mostly random per run (55 problems unanswered in all 8 seeds, 1,118 in
+  some), and falling back to another seed when a run gives no answer would lift 40.4 to 41.9, so about +1.5 is
+  the ceiling for better finishing. More dose does not lower dev no-answers (43 base, 25-30 from 50k to 350k).
+- Config (one, fixed now): `big.run` = the 2,207 big-night problems where base greedy gave no answer, each with
+  up to 2 random finished samples of the model's own, votes ignored (`overnight/build_run_set.py`, then
+  `curate --first_match --per_problem 2`): 4,347 pairs, median solution 464 chars (recipe 212, control 345).
+  Training as the recipe: 100k tokens, lr 1e-4, rank 16, seeds 0-7. Job `pod/queue/100_run_seeds.sh`.
+- Comparison (fixed now): against big57_100k (recipe) and bigany_100k (control), 8 seeds each, on mathtest,
+  MATH-500, GSM8K, dev, gsmdev. Test sets are run directly because this is one pre-specified configuration.
+- Counts as a success only if mathtest no-answers fall clearly below both arms (432 and 431) AND mathtest
+  accuracy is at least the recipe's 40.4, with GSM8K not below 74.0.
+- Expectation: at most +1 point on mathtest over the control (39.6); it may give nothing, because a finished
+  answer on these problems is right only about 24% of the time.
+- Stack check first: base re-run on dev and compared with the stored 2026-12-07 outputs (`STACK` line).
