@@ -95,3 +95,19 @@ rr1_data() {
     echo $R/nights/rr1_fmt.jsonl
   fi
 }
+
+# opsd_dev <tag> <ref> [opsd.py args...]: on-policy self-distillation (dreamlite/opsd.py), then
+# evaluate every saved checkpoint (<tag>_step<N>) and the final adapter (<tag>) on SETS (default dev,gsmdev).
+#   ref: gold (MATH train gold solutions) or a jsonl of {problem, solution} (e.g. vote-winning dreams)
+opsd_dev() {
+  local tag=$1 ref=$2; shift 2
+  local sets=${SETS:-dev,gsmdev} a t
+  has "$tag" train || $PY -m dreamlite.opsd --ref "$ref" --tag "$tag" --out $R "$@"
+  for a in $R/adapters/$tag.step*.pt $R/adapters/$tag.pt; do
+    [ -e "$a" ] || continue
+    t=$(basename "$a" .pt); t=${t/.step/_step}
+    [ -d "$M/$t" ] || $PY -m dreamlite.merge --adapter "$a" --out "$M/$t"
+    eval_model "$t" "$M/$t" "$sets"
+    rm -rf "$M/$t"
+  done
+}
