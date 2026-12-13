@@ -15,6 +15,9 @@ Two kinds of reference, the two OPSD cells of the 2x2 (reference: gold / vote x 
 
 The adapter goes to <out>/adapters/<tag>.pt (and <tag>.step<N>.pt every --save_every steps), in the
 same format as dreamlite.train, so dreamlite.merge and dreamlite.evaluate work unchanged.
+With --resume, every save also writes <tag>.state.pt (adapter, optimizer, RNG, data position), and a
+rerun with the same arguments continues from it, so a lost Colab runtime costs at most --save_every steps.
+A few full rollouts per step go to <out>/logs/<tag>.rollouts.jsonl.
 """
 import argparse
 import contextlib
@@ -175,7 +178,9 @@ def answer_match(tok, comp_ids, ref):
 
 def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_batch, refresh, lr, warmup,
                max_grad_norm, temperature, top_p, top_k, max_new, gen_batch, clip, chunk, max_teacher_len,
-               on_save=None, save_every=0, log=print):
+               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4):
+    """on_save(step, state): called every save_every steps; state is what `resume` takes to continue.
+    on_rollouts(samples): the first log_rollouts rollouts of each generation round, as dicts."""
     torch.manual_seed(seed)
     for l in wrapped.values():                    # re-initialise with this seed, as in lora.train
         nn.init.kaiming_uniform_(l.A, a=math.sqrt(5))
@@ -183,10 +188,33 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
     params = [p for l in wrapped.values() for p in (l.A, l.B)]
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
     scaler = torch.amp.GradScaler("cuda", enabled=DEV == "cuda" and DTYPE == "float16")
-    order, pos = list(refs), 0
-    queue, history, t0 = [], [], time.time()
+    order, pos, start = list(refs), 0, 0
+    queue, history, t0, gen_s = [], [], time.time(), None
     totals = dict(rollouts=0, tokens=0, hit_max=0, match=0, skipped_long=0, empty=0)
-    for step in range(steps):
+    if resume:
+        with torch.no_grad():
+            for n, l in wrapped.items():
+                A, B = resume["weights"][n]
+                l.A.copy_(A)
+                l.B.copy_(B)
+        opt.load_state_dict(resume["opt"])
+        scaler.load_state_dict(resume["scaler"])
+        start, pos, queue = resume["step"], resume["pos"], resume["queue"]
+        history, totals = resume["history"], resume["totals"]
+        t0 = time.time() - resume["seconds"]
+        torch.set_rng_state(resume["rng"])
+        if DEV == "cuda" and resume.get("cuda_rng") is not None:
+            torch.cuda.set_rng_state_all(resume["cuda_rng"])
+        log(f"resumed at step {start}")
+
+    def state(step):
+        return dict(step=step, pos=pos, queue=queue, history=history, totals=totals,
+                    seconds=round(time.time() - t0, 1),
+                    weights={n: (l.A.detach().cpu(), l.B.detach().cpu()) for n, l in wrapped.items()},
+                    opt=opt.state_dict(), scaler=scaler.state_dict(), rng=torch.get_rng_state(),
+                    cuda_rng=torch.cuda.get_rng_state_all() if DEV == "cuda" else None)
+
+    for step in range(start, steps):
         if not queue:
             take = []
             for _ in range(batch * refresh):
@@ -198,6 +226,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
                                   top_k=top_k, gen_batch=gen_batch)
             gen_s = time.time() - tg
             totals["hit_max"] += hit
+            samples = []
             for r, p, c in zip(take, sp, comps):
                 totals["rollouts"] += 1
                 if not c:
@@ -211,6 +240,11 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
                 m = answer_match(tok, c, r["ref"])
                 totals["match"] += m
                 queue.append((s_ids, t_ids, c, m))
+                if on_rollouts and len(samples) < log_rollouts:
+                    samples.append(dict(step=step + 1, problem=r["problem"], completion=tok.decode(c), len=len(c),
+                                        hit_max=len(c) >= max_new, match=m, ref=r["ref"]))
+            if on_rollouts:
+                on_rollouts(samples)
             per = max(1, len(queue) // refresh)
             queue = [queue[i:i + per] for i in range(0, len(queue), per)][:refresh]
         items = queue.pop(0)
@@ -232,15 +266,17 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
         scaler.update()
         opt.zero_grad(set_to_none=True)
         totals["tokens"] += n_tok
+        lens = [len(c) for _, _, c, _ in items]
         rec = dict(step=step + 1, loss=round(loss_total, 5), grad_norm=round(gnorm, 4), examples=len(items),
-                   mean_len=round(n_tok / len(items), 1),
+                   mean_len=round(n_tok / len(items), 1), max_len=max(lens),
+                   hit_max=round(sum(n >= max_new for n in lens) / len(items), 3),
                    match=round(sum(m for *_, m in items) / len(items), 3), seconds=round(time.time() - t0, 1))
-        if not queue:
+        if not queue and gen_s is not None:
             rec["gen_seconds"] = round(gen_s, 1)
         history.append(rec)
         log(json.dumps(rec))
         if on_save and save_every and (step + 1) % save_every == 0 and step + 1 < steps:
-            on_save(step + 1)
+            on_save(step + 1, state(step + 1))
     k = max(1, len(history) // 10)
     return dict(method="opsd", steps=steps, examples=len(refs), rollouts=totals["rollouts"],
                 epochs_done=round(totals["rollouts"] / len(refs), 2), train_tokens=totals["tokens"],
@@ -276,6 +312,9 @@ def main():
     ap.add_argument("--chunk", type=int, default=256, help="tokens per logits chunk")
     ap.add_argument("--max_teacher_len", type=int, default=4096)
     ap.add_argument("--save_every", type=int, default=25)
+    ap.add_argument("--resume", action="store_true",
+                    help="write <tag>.state.pt at every save and continue from it if it exists")
+    ap.add_argument("--log_rollouts", type=int, default=4, help="full rollouts logged per step")
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--out", default="/workspace/runs/opsd")
     a = ap.parse_args()
@@ -293,25 +332,46 @@ def main():
     out = Path(a.out)
     (out / "adapters").mkdir(parents=True, exist_ok=True)
     (out / "logs").mkdir(parents=True, exist_ok=True)
-    logf = open(out / "logs" / f"{a.tag}.steps.jsonl", "w")
+    state_path = out / "adapters" / f"{a.tag}.state.pt"
+    resume = torch.load(state_path, map_location=DEV, weights_only=False) if a.resume and state_path.exists() else None
+    done = resume["step"] if resume else 0
+    steps_path, roll_path = out / "logs" / f"{a.tag}.steps.jsonl", out / "logs" / f"{a.tag}.rollouts.jsonl"
+    keep = lambda path: [l for l in path.read_text().splitlines()
+                         if l.strip() and json.loads(l).get("step", 0) <= done] if done and path.exists() else []
+    old_steps, old_rolls = keep(steps_path), keep(roll_path)   # drop lines past the resumed step
+    logf, rollf = open(steps_path, "w"), open(roll_path, "w")
+    for f, lines in ((logf, old_steps), (rollf, old_rolls)):
+        f.write("".join(l + "\n" for l in lines))
+        f.flush()
 
     def log(line):
         print(f"[{a.tag}] {line}", flush=True)
-        logf.write(line + "\n")
-        logf.flush()
+        if line.startswith("{"):
+            logf.write(line + "\n")
+            logf.flush()
 
-    def on_save(step):
+    def on_rollouts(samples):
+        rollf.write("".join(json.dumps(x) + "\n" for x in samples))
+        rollf.flush()
+
+    def on_save(step, st):
         save_adapter(wrapped, out / "adapters" / f"{a.tag}.step{step}.pt", a.rank, 2 * a.rank)
+        if a.resume:
+            tmp = state_path.with_suffix(".tmp")
+            torch.save(st, tmp)
+            os.replace(tmp, state_path)
 
     stats = train_opsd(model, tok, wrapped, refs, prefix, seed=a.seed, steps=a.steps, batch=a.batch,
                        micro_batch=a.micro_batch, refresh=a.refresh, lr=a.lr, warmup=a.warmup,
                        max_grad_norm=a.max_grad_norm, temperature=a.temperature, top_p=a.top_p, top_k=a.top_k,
                        max_new=a.max_new, gen_batch=a.gen_batch, clip=a.clip, chunk=a.chunk,
-                       max_teacher_len=a.max_teacher_len, on_save=on_save, save_every=a.save_every, log=log)
+                       max_teacher_len=a.max_teacher_len, on_save=on_save, save_every=a.save_every, log=log,
+                       resume=resume, on_rollouts=on_rollouts, log_rollouts=a.log_rollouts)
     save_adapter(wrapped, out / "adapters" / f"{a.tag}.pt", a.rank, 2 * a.rank)
     stats.update(base=a.base, dtype=DTYPE, seed=a.seed, rank=a.rank, alpha=2 * a.rank, ref=a.ref, batch=a.batch,
                  refresh=a.refresh, temperature=a.temperature, clip=a.clip, max_new=a.max_new)
     update_json(out / "results" / f"{a.tag}.json", train=stats)
+    state_path.unlink(missing_ok=True)
     print(f"[{a.tag}] train: {json.dumps(stats)}", flush=True)
 
 

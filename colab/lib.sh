@@ -97,17 +97,25 @@ rr1_data() {
 }
 
 # opsd_dev <tag> <ref> [opsd.py args...]: on-policy self-distillation (dreamlite/opsd.py), then
-# evaluate every saved checkpoint (<tag>_step<N>) and the final adapter (<tag>) on SETS (default dev,gsmdev).
+# evaluate saved checkpoints (<tag>_step<N>) on STEP_SETS and the final adapter (<tag>) on SETS.
 #   ref: gold (MATH train gold solutions) or a jsonl of {problem, solution} (e.g. vote-winning dreams)
+#   env: EVAL_STEPS (space-separated steps to evaluate, default every checkpoint),
+#        SETS (final adapter, default dev,gsmdev), STEP_SETS (checkpoints, default $SETS)
+# Training runs with --resume: if the runtime is lost, rerunning the job continues from the last save.
 opsd_dev() {
   local tag=$1 ref=$2; shift 2
-  local sets=${SETS:-dev,gsmdev} a t
-  has "$tag" train || $PY -m dreamlite.opsd --ref "$ref" --tag "$tag" --out $R "$@"
-  for a in $R/adapters/$tag.step*.pt $R/adapters/$tag.pt; do
+  local sets=${SETS:-dev,gsmdev} a t n s
+  local step_sets=${STEP_SETS:-$sets}
+  has "$tag" train || $PY -m dreamlite.opsd --ref "$ref" --tag "$tag" --out $R --resume "$@"
+  for a in $(ls $R/adapters/$tag.step*.pt 2>/dev/null | sort -V) $R/adapters/$tag.pt; do
     [ -e "$a" ] || continue
-    t=$(basename "$a" .pt); t=${t/.step/_step}
+    t=$(basename "$a" .pt); t=${t/.step/_step}; n=${t##*_step}
+    if [ "$t" = "$tag" ]; then s=$sets; else
+      [ -z "${EVAL_STEPS:-}" ] || [[ " $EVAL_STEPS " == *" $n "* ]] || continue
+      s=$step_sets
+    fi
     [ -d "$M/$t" ] || $PY -m dreamlite.merge --adapter "$a" --out "$M/$t"
-    eval_model "$t" "$M/$t" "$sets"
+    eval_model "$t" "$M/$t" "$s"
     rm -rf "$M/$t"
   done
 }

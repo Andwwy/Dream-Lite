@@ -64,9 +64,33 @@ saved = []
 stats = opsd.train_opsd(model, tok, wrapped, refs, "Problem:\n1+1?\n\nSolution:\n$\\boxed{2}$\n\n", seed=0, steps=4,
                         batch=4, micro_batch=2, refresh=2, lr=1e-3, warmup=0, max_grad_norm=0.1, temperature=1.1,
                         top_p=0.95, top_k=20, max_new=12, gen_batch=3, clip=0.05, chunk=16, max_teacher_len=4096,
-                        on_save=saved.append, save_every=2, log=lambda s: print("   ", s))
+                        on_save=lambda k, st: saved.append(k), save_every=2, log=lambda s: print("   ", s))
 moved = sum(l.B.abs().sum().item() for l in wrapped.values())
 assert stats["steps"] == 4 and stats["rollouts"] == 16 and moved > 0 and saved == [2], (stats, moved, saved)
 with tempfile.TemporaryDirectory() as d:
     save_adapter(wrapped, f"{d}/a.pt", 8, 16); assert len(torch.load(f"{d}/a.pt")["weights"]) == len(wrapped)
 print("ok 5: end-to-end run", json.dumps(stats))
+
+# 6. resume: stopping at step 2 and continuing from the saved state == one uninterrupted run;
+#    rollout samples and per-step length stats are produced
+import copy
+kw = dict(seed=0, steps=4, batch=4, micro_batch=2, refresh=1, lr=1e-3, warmup=0, max_grad_norm=0.1, temperature=1.1,
+          top_p=0.95, top_k=20, max_new=12, gen_batch=3, clip=0.05, chunk=16, max_teacher_len=4096, save_every=2)
+prefix = "Problem:\n1+1?\n\nSolution:\n$\\boxed{2}$\n\n"
+states, rolls, logs = {}, [], []
+full = opsd.train_opsd(model, tok, wrapped, refs, prefix, on_save=lambda k, st: states.__setitem__(k, copy.deepcopy(st)),
+                       on_rollouts=rolls.extend, log=logs.append, **kw)
+w_full = {n: l.B.detach().clone() for n, l in wrapped.items()}
+assert len(rolls) == 4 * 4 and {"completion", "len", "hit_max", "match"} <= set(rolls[0]), rolls[:1]
+recs = [json.loads(x) for x in logs]
+assert all("max_len" in r and "hit_max" in r for r in recs), recs
+for l in wrapped.values(): torch.nn.init.normal_(l.B)          # scramble: resume must restore everything
+res_logs = []
+again = opsd.train_opsd(model, tok, wrapped, refs, prefix, resume=states[2], log=res_logs.append, **kw)
+assert res_logs[0] == "resumed at step 2", res_logs[0]
+diff = max((l.B - w_full[n]).abs().max().item() for n, l in wrapped.items())
+assert diff < 1e-6, diff
+assert full["train_tokens"] == again["train_tokens"], (full, again)
+assert [json.loads(x)["loss"] for x in res_logs[1:]] == [r["loss"] for r in recs[2:]], (res_logs, recs)
+print(f"ok 6: resume from step 2 matches the uninterrupted run (max weight diff {diff:.1e}); "
+      f"{len(rolls)} rollouts logged, last step max_len {recs[-1]['max_len']} hit_max {recs[-1]['hit_max']}")
