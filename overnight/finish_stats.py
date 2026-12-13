@@ -12,7 +12,10 @@ from pathlib import Path
 R = Path(__file__).resolve().parents[1] / "results/overnight_pod"
 L = lambda p: [json.loads(l) for l in p.read_text().splitlines() if l.strip()]
 J = lambda tag: json.loads((R / f"results/{tag}.json").read_text())
-ARMS = {"recipe": [f"big57_100k_s{s}" for s in range(8)], "control": [f"bigany_100k_s{s}" for s in range(8)]}
+ARMS = {"recipe": [f"big57_100k_s{s}" for s in range(8)], "control": [f"bigany_100k_s{s}" for s in range(8)],
+        "finish": [f"bigrun_100k_s{s}" for s in range(8)]}       # finishing-targeted set, run on 2026-12-13
+ARMS = {a: [t for t in ts if (R / f"results/{t}.json").exists()] for a, ts in ARMS.items()}
+ARMS = {a: ts for a, ts in ARMS.items() if ts}
 m = lambda xs: st.mean(xs)
 
 for s in ("mathtest", "math500", "gsm8k"):

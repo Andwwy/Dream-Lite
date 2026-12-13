@@ -223,3 +223,35 @@ Paired difference from control (seed-averaged per-problem correctness, 95% boots
 - Expectation: at most +1 point on mathtest over the control (39.6); it may give nothing, because a finished
   answer on these problems is right only about 24% of the time.
 - Stack check first: base re-run on dev and compared with the stored 2026-12-07 outputs (`STACK` line).
+
+## 2026-12-13 04:50 finishing-targeted set: failed the criteria written above
+Pod ran 03:53-04:49 UTC (same vLLM 0.34.0 / torch 2.14.0+cu130 / transformers 5.22.2), stopped, EXITED.
+8 seeds each, mean ± sd over seeds (`python overnight/noise_check.py`, `python overnight/finish_stats.py`):
+
+| Arm | mathtest | mathtest no answer | MATH-500 | GSM8K | dev | gsmdev |
+|---|---|---|---|---|---|---|
+| recipe (big57_100k) | 40.36 ± 1.05 | 432 | 38.27 | 74.61 | 47.85 | 85.00 |
+| control (bigany_100k) | 39.64 ± 0.25 | 431 | 37.83 | 74.62 | 45.77 | 83.78 |
+| finishing-targeted (bigrun_100k) | 38.96 ± 0.87 | 413 | 37.58 | 74.35 | 45.88 | 83.72 |
+
+- No-answers fell by only about 19 of 5,000 (413 vs 431-432), and accuracy is 0.7 below the control and 1.4 below
+  the recipe. Both criteria fail. Training on finished samples of the problems where greedy runs away does not
+  strengthen finishing; it is slightly worse than random finished samples.
+
+## 2026-12-13 04:50 run-to-run noise: the same weights do not give the same answers twice
+Same weights, same versions, same pod, evaluated on 2026-12-07 and again today (job 101):
+
+| Model | dev | gsmdev | MATH-500 | GSM8K | mathtest | outcomes that flip |
+|---|---|---|---|---|---|---|
+| base | 45.8 -> 46.8 | 83.0 -> 80.0 | 35.8 -> 35.4 | 71.8 -> 72.6 | 38.3 -> 38.7 | 5.4-6.6% |
+| recipe seed 0 | 47.6 -> 48.0 | 86.0 -> 86.0 | 39.6 -> 40.4 | 74.8 -> 75.3 | 41.5 -> 41.0 | 2.0-5.6% |
+| control seed 0 | 46.6 -> 46.8 | 84.2 -> 84.8 | 39.2 -> 38.4 | 74.8 -> 74.8 | 39.5 -> 40.0 | 3.4-5.2% |
+
+- About half of the output texts differ between two runs of identical weights (2,398 of 5,000 on mathtest for
+  base), and 5-6% of right/wrong outcomes flip. Greedy decoding through vLLM is not reproducible here.
+- So one run's accuracy carries noise of roughly ±0.35 on mathtest, ±0.65 on GSM8K and ±1.1 on a 500-problem
+  set (from the flip counts), before any training-seed variance. Every "vs B0" number in this log used a single
+  base run. With the two base runs averaged (mathtest 38.5, GSM8K 72.2), the recipe's gain is about +1.9 on
+  mathtest and +2.4 on GSM8K instead of +2.1 and +2.8. It still holds.
+- The base gsmdev drop (83.0 -> 80.0, 21 right-to-wrong against 6 the other way) is larger than the flip count
+  alone predicts and is unexplained.
