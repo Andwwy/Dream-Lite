@@ -18,3 +18,4 @@ results/overnight_pod/**/adapters/
 results/overnight_pod/**/*.greedy.jsonl
 results/overnight_pod/logs/
 results/overnight_pod/nights/big_c0?.jsonl
+results/colab_l4/**/outputs/

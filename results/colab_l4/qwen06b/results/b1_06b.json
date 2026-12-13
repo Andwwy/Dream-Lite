@@ -1,0 +1,32 @@
+{
+  "math500": {
+    "accuracy": 32.4,
+    "n": 500,
+    "no_answer": 0,
+    "k": 8,
+    "style": "boxed",
+    "model": "Qwen/Qwen3-0.6B-Base",
+    "total_seconds": 280.1,
+    "seconds": 246.6,
+    "sequences": 4000,
+    "output_tokens": 745353,
+    "output_tokens_per_s": 3022,
+    "mean_output_tokens": 186.3,
+    "hit_max_tokens": 0.02
+  },
+  "gsm8k": {
+    "accuracy": 68.84,
+    "n": 1319,
+    "no_answer": 0,
+    "k": 8,
+    "style": "boxed",
+    "model": "Qwen/Qwen3-0.6B-Base",
+    "total_seconds": 526.1,
+    "seconds": 521.6,
+    "sequences": 10552,
+    "output_tokens": 1550621,
+    "output_tokens_per_s": 2973,
+    "mean_output_tokens": 147.0,
+    "hit_max_tokens": 0.009
+  }
+}
