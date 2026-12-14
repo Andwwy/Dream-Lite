@@ -202,9 +202,9 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
         start, pos, queue = resume["step"], resume["pos"], resume["queue"]
         history, totals = resume["history"], resume["totals"]
         t0 = time.time() - resume["seconds"]
-        torch.set_rng_state(resume["rng"])
+        torch.set_rng_state(resume["rng"].cpu())  # main() loads the state onto the GPU
         if DEV == "cuda" and resume.get("cuda_rng") is not None:
-            torch.cuda.set_rng_state_all(resume["cuda_rng"])
+            torch.cuda.set_rng_state_all([s.cpu() for s in resume["cuda_rng"]])
         log(f"resumed at step {start}")
 
     def state(step):
