@@ -119,3 +119,17 @@ opsd_dev() {
     rm -rf "$M/$t"
   done
 }
+
+# mcnemar <tag> <base tag> <set>: paired exact McNemar test on per-problem correctness, one RESULT line.
+mcnemar() {
+  $PY - "$R/outputs/$2.$3.jsonl" "$R/outputs/$1.$3.jsonl" "$1" "$2" "$3" <<'PYEOF'
+import json, sys
+from math import comb
+b, t = ([json.loads(l) for l in open(f) if l.strip()] for f in sys.argv[1:3])
+won = sum(y["correct"] and not x["correct"] for x, y in zip(b, t))
+lost = sum(x["correct"] and not y["correct"] for x, y in zip(b, t))
+n = won + lost
+p = min(1.0, 2 * sum(comb(n, k) for k in range(min(won, lost) + 1)) / 2 ** n) if n else 1.0
+print("RESULT " + json.dumps(dict(tag=f"mcnemar_{sys.argv[5]}_{sys.argv[3]}_vs_{sys.argv[4]}", won=won, lost=lost, p_exact=round(p, 4))))
+PYEOF
+}
