@@ -37,3 +37,13 @@ print("ok 3: notation")
 assert not eq("1,", "1") and not eq("1,", "2,1") and not equiv("", "")
 assert vote(["1,", "1", "1"]) == ("1", [1, 2])
 print("ok 4: empty items")
+
+# 5. mixed numbers, units with a power, "and", matrices, \\pi(...)
+for a, b in [("6\\frac{1}{2}", "6.5"), ("-1\\frac{1}{10}", "-\\frac{11}{10}"), ("440\\text{ cm}^2", "440"), ("8\\sqrt{3} \\text { square inches}", "8\\sqrt3"),
+             ("19 \\text{ and } 43", "19, 43"), ("1, 2, \\text{ and } 3", "3,1,2"), ("9\\pi(1+\\sqrt5)", "9\\pi+9\\pi\\sqrt5"),
+             ("\\begin{pmatrix} 2/5 \\\\ -1 \\end{pmatrix}", "\\begin{pmatrix}\\frac{2}{5}\\\\-1\\end{pmatrix}")]:
+    assert eq(a, b), (a, b, normalize(a), normalize(b))
+for a, b in [("6\\frac{1}{2}", "3"), ("\\begin{pmatrix}1\\\\2\\end{pmatrix}", "\\begin{pmatrix}1\\\\3\\end{pmatrix}"), ("19 \\text{ and } 43", "1943"),
+             ("\\begin{pmatrix}1&2\\end{pmatrix}", "\\begin{pmatrix}1\\\\2\\end{pmatrix}"), ("\\frac{15}{13}\\cdot\\frac{14^{\\infty}-1}{13}", "\\frac{14}{13}")]:
+    assert not eq(a, b), (a, b)
+print("ok 5: mixed numbers, units, matrices, infinity")

@@ -42,13 +42,15 @@ def normalize(a):
     a = a.strip()
     if a.startswith("\\boxed"):
         a = last_boxed(a) or a
-    for s in ("\\!", "\\,", "\\;", "\\ ", "\\left", "\\right", "^\\circ", "^{\\circ}", "\\$", "$",
+    a = re.sub(r"(?<!\\)\\ ", "", a)               # "\ " is a space; in "\\ " it ends a matrix row
+    for s in ("\\!", "\\,", "\\;", "\\left", "\\right", "^\\circ", "^{\\circ}", "\\$", "$",
               "\\%", "%", "\\displaystyle"):
         a = a.replace(s, "")
     a = a.replace("{,}", ",").replace("dfrac", "frac").replace("tfrac", "frac").replace("\\dots", "\\ldots")
     # units and labels in \text{...}: drop them when there is other content, else keep the words
-    no_text = re.sub(r"\\(text|mbox|textbf|mathrm)\{[^}]*\}", "", a)
-    a = no_text if no_text.strip(" .,") else re.sub(r"\\(text|mbox|textbf|mathrm)\{([^}]*)\}", r"\2", a)
+    a = re.sub(r"[, ]*\\(?:text|mbox|textbf|mathrm)\s*\{\s*,?\s*(?:and|or)\s*\}", ",", a)   # "19 \text{ and } 43" is a list
+    no_text = re.sub(r"\\(text|mbox|textbf|mathrm)\s*\{[^}]*\}(\^\{?\d\}?)?", "", a)      # with the power: "\text{ cm}^2"
+    a = no_text if no_text.strip(" .,") else re.sub(r"\\(text|mbox|textbf|mathrm)\s*\{([^}]*)\}", r"\2", a)
     a = re.sub(r"[\^_]\{\}|\\frac\{\}\{\}", "", a)     # left by "12^{\text{th}}", "\frac{\text{m}}{\text{s}}"
     # drop spaces, except between letters: "a\cdot b" must not become the command "\cdotb"
     a = re.sub(r"(?<![a-zA-Z]) +| +(?![a-zA-Z])", "", a).rstrip(".")
@@ -66,6 +68,10 @@ def normalize(a):
     if re.fullmatch(r"-?\d+/\d+", a):                    # 1/2 -> \frac{1}{2}
         n, d = a.lstrip("-").split("/")
         a = ("-" if a.startswith("-") else "") + f"\\frac{{{n}}}{{{d}}}"
+    m = re.fullmatch(r"(-?)(\d+)\\frac\{(\d+)\}\{(\d+)\}", a)
+    if m and int(m[3]) < int(m[4]):                      # mixed number: 6\frac{1}{2} -> \frac{13}{2}, not 6 * 1/2
+        a = f"{m[1]}\\frac{{{int(m[2]) * int(m[4]) + int(m[3])}}}{{{m[4]}}}"
+    a = a.replace("\\pi(", "\\pi\\cdot(")              # sympy reads \pi(...) as a function call
     if a.startswith("."):
         a = "0" + a
     return a or None
@@ -84,6 +90,12 @@ def _top_level_split(a):
         else:
             cur += ch
     return parts + [cur]
+
+
+def _matrix(a):
+    """Rows of entries of a LaTeX matrix, or None."""
+    m = re.fullmatch(r"\\begin\{([pbvBV]?matrix)\}(.*)\\end\{\1\}", a)
+    return m and [row.split("&") for row in re.sub(r"\\\\$", "", m[2]).split("\\\\")]
 
 
 class _Timeout(Exception):
@@ -111,8 +123,8 @@ def _sympy_equal(a, b):
     signal.setitimer(signal.ITIMER_REAL, 2.0)
     try:
         x, y = _parse(a), _parse(b)
-        if x is None or y is None:
-            return False
+        if x is None or y is None or x.has(sympy.oo, sympy.zoo, sympy.nan) or y.has(sympy.oo, sympy.zoo, sympy.nan):
+            return False          # simplify is not defined on infinities: its verdict changes with the hash seed
         return bool(sympy.simplify(x - y) == 0)
     except (_Timeout, Exception):
         return False
@@ -128,6 +140,10 @@ def equiv(a, b):
         return False
     if a == b:
         return True
+    ma, mb = _matrix(a), _matrix(b)
+    if ma and mb:
+        return [len(r) for r in ma] == [len(r) for r in mb] and all(
+            equiv(normalize(x), normalize(y)) for r, s in zip(ma, mb) for x, y in zip(r, s))
     brackets = lambda s: (s[0], s[-1]) if s[0] in "([" and s[-1] in ")]" else None
     if brackets(a) and brackets(a) == brackets(b):
         pa, pb = _top_level_split(a[1:-1]), _top_level_split(b[1:-1])

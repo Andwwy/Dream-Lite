@@ -271,7 +271,7 @@ Same weights, same versions, same pod, evaluated on 2026-12-07 and again today (
 - Expectation: a small gain over `win` (ScPO's own round-1 MATH gap over winners-only was 0.6 points).
 
 ### Result, 2026-12-16 09:10 UTC: did not pass at the full pass
-Temporary pod cmuzod42xo1yck (same 4090, price and volume; the usual host was full), 57 min, $0.84. Numbers:
+Temporary pod (id removed) (same 4090, price and volume; the usual host was full), 57 min, $0.84. Numbers:
 `python overnight/pairs_stats.py`. Full pass, 3 seeds, mean ± sd; base is one run.
 
 | Arm | quiz (3 tries, T=0.8) | per seed | quiz no answer | greedy | per seed |
@@ -304,7 +304,7 @@ Temporary pod cmuzod42xo1yck (same 4090, price and volume; the usual host was fu
   stability, not whether pairs win.
 
 ### Result, 2026-12-16 13:20 UTC: not stable enough (both parts of the rule fail)
-Temporary pod h06uatj67q0tb4 (US-IL-1, no volume; EU-RO-1 was full), 36 min, $0.50. `win` seed 2 was trained but not
+Temporary pod (id removed) (US-IL-1, no volume; EU-RO-1 was full), 36 min, $0.50. `win` seed 2 was trained but not
 scored (time limit). `python overnight/pairs_stats.py steady`, `python overnight/lenient_score.py`.
 
 | Arm | quiz | per seed | quiz no answer | greedy | per seed |
@@ -368,7 +368,7 @@ scored (time limit). `python overnight/pairs_stats.py steady`, `python overnight
   against base decides whether dreaming helps.
 
 ## 2026-12-16 job 130: OPSD on voted dreams against the outvoted control and pairs. Rule FAILED.
-Pod lvsrpoyqsdow6z (4090, EU-RO-1 volume), 119 min, $1.78, stopped. 3 seeds each, base re-scored in the same job.
+Pod (id removed) (4090, EU-RO-1 volume), 119 min, $1.78, stopped. 3 seeds each, base re-scored in the same job.
 `python overnight/consolidate_stats.py` (written before any score existed), `python overnight/consolidate_why.py` (after).
 
 | greedy | MATH 4,500 (decides) | MATH-500 | no answer (4,500) | quiz 3 tries | quiz greedy |
@@ -395,6 +395,7 @@ Pod lvsrpoyqsdow6z (4090, EU-RO-1 volume), 119 min, $1.78, stopped. 3 seeds each
   in reference correctness changed the MATH score by 0.9.
 
 ## 2026-12-16 next job, fixed before running (not run): what is OPSD's gain made of?
+**Dropped, never run**: the audit below replaced it with job 140 (`dreamlite/unvoted.py` and `nights/unvoted.jsonl` are gone).
 - `unvoted`: 325 random problems out of all 15,110 dreamed ones, each with one random finished attempt, no voting at any step
   (`dreamlite/unvoted.py`, `nights/unvoted.jsonl`). 67% of them have at most 3 of 8 votes. 30 solved by Claude before seeing the
   model's answers: 15 have no single clear answer; on the other 15 the reference is right 3 times. 14 of the 325 references have more than one box.
@@ -423,7 +424,8 @@ Commit f0efaf7 holds everything exactly as run. No new training yet: the effect 
   OPSD's is partly rounded away. How much is not measured on the real model (simulation: about half). Adapters are now
   served beside the base (`--adapter`); `check_serving` measures it first thing in job 140.
 - *Scorer* (`answers.py`). "The final answer is $\boxed{6}$" was not read as 6 (OPSD writes this, others hardly ever), and
-  a list equalled its first item ("1" = "1,2,10").
+  a list equalled its first item ("1" = "1,2,10"). Second pass: mixed numbers were read as products (6 1/2 = 3), matrices compared
+  as strings, "440 cm^2" became 440^2. Left: "5,-6" does not match "(5,-6)" (12 untrained rows of 15,000, 0 voted).
 - *Votes* (`rehearse.py`, `data.MATH_STOP`). Unfinished attempts voted; after some problems the model re-solved the 4
   prompt examples and their answers were counted. `revote.py` re-voted the saved dreams without a GPU (`big2`).
 - *Dreamed problems* (`imagine.py`). Texts holding their own answer or a second problem passed; the copy check missed
@@ -437,25 +439,52 @@ Commit f0efaf7 holds everything exactly as run. No new training yet: the effect 
 
 | | accuracy | against untrained (3 runs) |
 |---|---|---|
-| untrained | 38.6 | |
-| OPSD voted | 43.6 | +4.9 [+3.4, +6.5] |
-| OPSD outvoted | 42.5 | +3.9 [+2.1, +5.6] |
-| pairs | 38.6 | -0.0 [-1.2, +1.2] |
+| untrained | 38.9 | |
+| OPSD voted | 43.9 | +5.0 [+3.4, +6.6] |
+| OPSD outvoted | 42.7 | +3.9 [+2.1, +5.6] |
+| pairs | 38.8 | -0.0 [-1.2, +1.2] |
 
-Voted minus outvoted, paired by seed: +1.1 [+0.4, +1.8] (+1.0, +1.0, +1.3). The rule (2+) still FAILS. Not seen on the quiz:
-+0.1 [-1.8, +2.0] with 3 tries, -1.2 [-3.5, +1.1] greedy. These runs still carry the old teacher prompt, stopping and rounding.
-First method: voted minus vote-ignored +0.8 [-0.2, +1.8], not established.
+Voted minus outvoted, paired by seed: +1.2 [+0.5, +1.8] (+1.1, +1.0, +1.3). The three seeds agree more closely than scoring noise alone
+would allow on average, so the true range is somewhat wider, about +0.2 to +2.0. The rule (2+) still FAILS. Not seen on the quiz:
++0.2 [-1.6, +2.0] with 3 tries, -1.2 [-3.5, +1.1] greedy. These runs still carry the old teacher prompt, stopping and rounding.
+First method: voted minus vote-ignored +0.8 [-0.2, +1.7], not established.
 
 **Corrections to the entries above**
 - "When it answers it is right more often (43.6 -> 53.5)" compared different problems. On the 3,986 the untrained model
-  answered: 43.5 -> 47.0 voted, 45.9 outvoted. "Level 1 falls" is gone after re-grading (74.9 -> 74.5).
-- Quiz flat, test up: OPSD breaks 25-29% of right answers and fixes 23-26% of wrong ones on both; the untrained model starts
-  at 47 on the quiz and 39 on the test, so on the quiz the two cancel. The quiz comes from MATH train.
-- The untrained model scores 41.4 on the 4,500 (41.2 on all 5,000) with the Minerva examples instead of ours: part of any gain over
+  answered: 43.6 -> 47.4 voted, 46.2 outvoted. "Level 1 falls" shrinks after re-grading: 74.7 -> 74.1 voted, 72.5 outvoted (437 problems).
+- Greedy quiz gains are smaller than on the test: voted +1.5 [-2.7, +5.7], outvoted +2.7 [-2.0, +7.3], one untrained run. OPSD breaks
+  22-29% of right answers and fixes 21-29% of wrong ones on both; the untrained model starts at 47 on the quiz and 39 on the test, so
+  on the quiz the two nearly cancel. The quiz comes from MATH train.
+- The untrained model scores 41.5 on the 4,500 (41.4 on all 5,000) with the Minerva examples instead of ours: part of any gain over
   our untrained score is what a better prompt gives for free.
 - Pairs trained for one pass over 325 pairs (the paper: 10), so "+0" says little about the method.
 
-**Next: job 140** (written, not run; about 2 h 40 min, $2.40). Sets teach6, 325 problems: voted, outvoted, and `other` = the teacher
-sees a solved DIFFERENT problem. Rule unchanged: on the 4,500, voted beats untrained by 2+ and outvoted by 2+, and outvoted in every seed.
-Reading, fixed now: voted up, outvoted not -> the vote is passed on. Voted = outvoted, both above other -> any solution to this
-problem helps. All three equal -> any extra example does. All near untrained -> the old gain was the instruction.
+**Second audit** (ten more checks, of the fixes). No fix had to be undone. Corrected since:
+- Job 140 looked for the sets in the wrong folder and would have failed at the first training run; the test that should have seen it made its own copy.
+- Its serving check compared two engines whose rounding differs by about as much as the adapter changes. It now compares the
+  adapter's effect within each engine (slope 1 = fully applied; the job stops outside 0.5-1.5).
+- Finished jobs sat in `pod/queue/`, where the worker would have run them again over the old adapters. They are in `pod/queue/done/`.
+- A restarted job 140 skips finished runs; its low-memory retry keeps the generation batch, so a seed's arms still draw the same attempts.
+- The 85 dreamed problems dropped for MATH-test overlap share stock wording (13 words in a row); they are not copies.
+
+**Next: job 140** (written, not run; about 2 h 40 min, $2.40). Sets teach6, 325 problems (278 also in job 130's set): voted, outvoted,
+and `other` = the teacher sees a solved DIFFERENT problem. One outvoted reference still equals the voted answer (tan 20 = cot 70).
+Run `pod/145_rescore_old_adapters.sh` with it (about $0.60): job 130's adapters served the new way.
+
+Rule unchanged: on the 4,500, voted beats untrained by 2+ and outvoted by 2+, and outvoted in every seed.
+
+Reading, fixed now. A gap is *seen* when its 95% range (`consolidate_stats.py`) excludes 0; otherwise *not seen*, reported with the
+range, never as "equal": 3 seeds show a gap of about 1.1 between arms, and about 2.2 against the untrained model, 4 times in 5.
+
+| gap | what it measures |
+|---|---|
+| voted - outvoted | whether the reference has the answer the vote chose |
+| mean(voted, outvoted) - other | a solution to this problem, right or wrong, over any worked example |
+| other - untrained | what is left: one more example, stopping at the box |
+| job 145 - job 130's scores | the rounding lost by merging, with training unchanged |
+
+- The vote also picks the problems (5-7 of 8 agree) in every arm. Voted - outvoted says whether the reference's ANSWER matters, not
+  whether voting does.
+- `other` cannot copy from its reference, so it may simply change less. Compare the loss at step 1 across arms
+  (`logs/*.steps.jsonl`) before reading its score. `answer_match` in its log means nothing.
+- A smaller gain than job 130's has several possible causes (instruction, stopping, sets). Job 145 separates only the rounding.

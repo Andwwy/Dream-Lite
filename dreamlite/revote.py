@@ -4,7 +4,7 @@
 
 Reads IN.samples.jsonl and IN.greedy.jsonl and writes OUT.samples.jsonl and OUT.greedy.jsonl in the same format,
 plus finish reasons, as if the night had run with today's imagine, data.MATH_STOP and rehearse:
-  - problems imagine now rejects are dropped: imagine.broken, and copies of MATH test (GSM8K test and the quiz
+  - problems imagine now rejects are dropped: imagine.broken, and problems sharing 13 words in a row with MATH test (GSM8K test and the quiz
     were already checked when the problems were made);
   - each text is cut at the first stop string, where the model would have stopped;
   - a text that was not cut is unfinished if it is at least max_tokens - 2 tokens long by the Qwen tokenizer. The

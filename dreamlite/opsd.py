@@ -1,5 +1,7 @@
 """On-policy self-distillation (OPSD, Zhao et al. 2026, arXiv 2601.18734) on top of our LoRA.
 
+Written by jamieYe0317 (branch chengming/opsd, b587154); the teacher prompt and the end of an attempt changed on 2026-12-16.
+
 The student writes its own solution from the evaluation prompt (the fixed 4-shot prefix + the
 problem), so it trains on exactly the text it will produce at test time. The teacher is the same
 model with the adapter switched off (the step-0 policy). It sees the student's prompt with one more
@@ -113,7 +115,7 @@ def rollouts(model, tok, prompts, *, max_new, temperature, top_p, top_k, gen_bat
         with torch.no_grad(), autocast():
             g = model.generate(**enc, do_sample=True, temperature=temperature, top_p=top_p, top_k=top_k,
                                max_new_tokens=max_new, stop_strings=data.MATH_STOP, tokenizer=tok,
-                               pad_token_id=end, use_cache=True)
+                               eos_token_id=end, pad_token_id=end, use_cache=True)
         w = enc["input_ids"].shape[1]
         for b, row in enumerate(g[:, w:].tolist()):
             n = len(row)

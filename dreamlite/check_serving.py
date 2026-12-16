@@ -9,6 +9,9 @@ Next-token log-probabilities after a few 4-shot quiz prompts from:
   merged  the old dreamlite.merge: W + (alpha / r) B A rounded to bfloat16
   base    the HF base without adapter (how far training moved the model)
   vllm0   vLLM without adapter, against base (how far the two engines differ on the same weights)
+"adapter effect": the slope of what the adapter changes in vLLM (vllm - vllm0) on what it changes in training
+(train - base), over the same tokens. Each engine is compared with itself, so their rounding differences drop out:
+1 = fully applied, 0 = not applied. Half of each official solution is shown, so most probes are inside a solution.
 Distance: largest |log-prob difference| over the reference's top 10 tokens, and how often the top token differs.
 Loads one model at a time; a 24 GB GPU is enough.
 """
@@ -68,16 +71,28 @@ def report(name, ref, others):
           f"top token differs {sum(y for _, y in d)}/{len(d)}", flush=True)
 
 
+def effect_slope(train, base, vllm, vllm0):
+    """Least-squares slope of vllm - vllm0 on train - base over the training model's top tokens."""
+    xy = xx = 0.0
+    for t, b, v, v0 in zip(train, base, vllm, vllm0):
+        for i in t.topk(TOP).indices.tolist():
+            if i in v and i in v0:
+                x = (t[i] - b[i]).item()
+                xy += x * (v[i] - v0[i])
+                xx += x * x
+    return xy / xx
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--adapter", required=True)
     ap.add_argument("--base", default=BASE)
-    ap.add_argument("--n", type=int, default=16, help="prompts")
+    ap.add_argument("--n", type=int, default=64, help="prompts")
     a = ap.parse_args()
     from transformers import AutoModelForCausalLM, AutoTokenizer
     train_rows, dev = data.math_train_dev()
     prefix = data.math_prefix(train_rows)
-    prompts = [data.math_prompt(prefix, r["problem"]) for r in dev[:a.n]]
+    prompts = [data.math_prompt(prefix, r["problem"]) + r["solution"][:len(r["solution"]) // 2] for r in dev[:a.n]]
     tok = AutoTokenizer.from_pretrained(a.base)
 
     model = AutoModelForCausalLM.from_pretrained(a.base, dtype=getattr(torch, DTYPE)).cuda().eval()
@@ -108,6 +123,7 @@ def main():
     report("merged vs train", train, full(merged))
     report("base vs train", train, full(base))
     report("vllm0 vs base", base, vllm0)
+    print(f"adapter effect in vLLM on that in training: slope {effect_slope(train, base, vllm, vllm0):.3f}", flush=True)
 
 
 if __name__ == "__main__":

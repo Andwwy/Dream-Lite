@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# As run in Nov-Dec 2026: needs commit f0efaf7 or earlier (it merges adapters with dreamlite.merge, since removed; now: --adapter).
 # Follow-up experiments after the first baselines and dream night. Safe to re-run.
 #
 #   1. B0 on the full MATH test set (5,000 problems) with both prompt styles, because the

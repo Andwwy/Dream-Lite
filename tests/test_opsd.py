@@ -1,5 +1,7 @@
 """CPU checks of dreamlite/opsd.py with a tiny random Qwen3 model (no GPU, no model download).
 
+Checks 1-6 by jamieYe0317 (branch chengming/opsd, b587154).
+
   DREAMLITE_DTYPE=float32 python tests/test_opsd.py
 """
 import sys, json, math, tempfile, torch

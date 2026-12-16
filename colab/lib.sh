@@ -1,3 +1,4 @@
+# As run in Nov-Dec 2026: needs commit f0efaf7 or earlier (it merges adapters with dreamlite.merge, since removed; now: --adapter).
 # Helpers for Colab jobs. Sourced by every job in colab/queue/.
 # Everything a job writes goes under $R on the Colab disk; nothing here uses gold answers for training.
 set -euo pipefail

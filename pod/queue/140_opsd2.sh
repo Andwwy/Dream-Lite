@@ -8,9 +8,10 @@
 # leaves whole seeds of every arm; the base again at the end (c2_base_b) measures run-to-run noise.
 # Estimate from job 130 (per OPSD arm 10 min training + 6.6 min quiz, 4.6 min per base quiz), plus about 5 min of tests and
 # serving check: 2 h 40 min, $2.40 at $0.89/hour; up to 3 h, $2.70, if vLLM with an adapter is 30% slower (not measured yet).
+# Safe to restart: finished runs are skipped. Start it directly (bash pod/queue/140_opsd2.sh) on a clone of main.
 source /root/Dream-Lite/pod/lib.sh
 export DREAMLITE_MAX_SEQS=512 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-D=$O/nights/teach6
+D=$REPO/results/overnight_pod/nights/teach6     # tracked in git
 wc -l $D.voted.jsonl $D.outvoted.jsonl $D.other.jsonl
 
 # The scoring and OPSD code must pass its CPU tests with this pod's library versions (sympy above all).
@@ -19,24 +20,23 @@ step "CPU tests"
 CUDA_VISIBLE_DEVICES= DREAMLITE_DTYPE=float32 $PY tests/test_answers.py
 CUDA_VISIBLE_DEVICES= DREAMLITE_DTYPE=float32 $PY tests/test_opsd.py
 
-# vLLM with a separate rank-64 adapter must give the model training ran: clearly closer to it than the untrained
-# model is (mean largest |log-prob difference| over the top 10 tokens, under half), else every score below is moot.
+# vLLM with a separate rank-64 adapter must give the model training ran: what the adapter does to the log-probs in
+# vLLM must be what it does in training (slope 1; 0 if it is not applied), else every score below is moot.
 step "check serving"
 $PY -m dreamlite.check_serving --adapter $O/adapters/opsd_voted_s0.pt | tee $O/results/140_check_serving.txt
-awk '/^vllm vs train/ {v = $8} /^base vs train/ {b = $8}
-     END {print "serving check: vllm vs train", v, "base vs train", b; exit !(v != "" && b != "" && v < b / 2)}' \
-  $O/results/140_check_serving.txt
+awk '/^adapter effect/ {v = $NF} END {print "serving check: slope", v; exit !(v != "" && v > 0.5 && v < 1.5)}' $O/results/140_check_serving.txt
 
 score() {     # <tag> [adapter]
-  $PY -m dreamlite.quiz ${2:+--adapter $2} --tag $1 --mathtest --out $O
+  has $1 mathtest || $PY -m dreamlite.quiz ${2:+--adapter $2} --tag $1 --mathtest --out $O
   step "done $1"
 }
 opsd() {      # <voted|outvoted|other> <seed>
   local t=opsd2_$1_s$2
   step "train $t"
   local args="--ref $D.$1.jsonl --tag $t --seed $2 --steps 10 --save_every 10 --clip 0 --lr 2e-5 --max_grad_norm 1.0 --out $O"
-  $PY -m dreamlite.opsd $args --gen_batch 32 --micro_batch 2 \
-    || { step "retry $t with less memory"; DREAMLITE_GRAD_CKPT=1 $PY -m dreamlite.opsd $args --gen_batch 16 --micro_batch 1; }
+  # the retry keeps gen_batch: another one would draw other attempts than the seed's other arms
+  has $t train || $PY -m dreamlite.opsd $args --gen_batch 32 --micro_batch 2 \
+    || { step "retry $t with less memory"; DREAMLITE_GRAD_CKPT=1 $PY -m dreamlite.opsd $args --gen_batch 32 --micro_batch 1; }
   score $t $O/adapters/$t.pt
 }
 

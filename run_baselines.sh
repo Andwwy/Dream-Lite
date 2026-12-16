@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# As run in Nov-Dec 2026: needs commit f0efaf7 or earlier (it merges adapters with dreamlite.merge, since removed; now: --adapter).
 # Runs every baseline on one GPU. Safe to re-run: finished steps are skipped.
 #
 #   B0  Qwen3-1.7B-Base, greedy

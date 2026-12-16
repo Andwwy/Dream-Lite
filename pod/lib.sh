@@ -1,6 +1,6 @@
 # Helpers for pod jobs (RTX 4090, bf16). Sourced by every job in the queue.
 # Everything goes under $O on the persistent volume. Adapters are scored beside the base (--adapter), never merged:
-# a bfloat16 merge rounds away much of a small change. Queue jobs before 140, colab/ and run_*.sh need commit f0efaf7 or earlier.
+# a bfloat16 merge rounds away much of a small change. pod/queue/done/, colab/ and run_*.sh need commit f0efaf7 or earlier.
 set -euo pipefail
 export HF_HOME=/workspace/hf
 unset DREAMLITE_DTYPE DREAMLITE_GRAD_CKPT

@@ -47,7 +47,7 @@ losers that only restate the winner left 3,298 pairs (2,998 train, 300 held out)
 winners only raised winners by 14.1 and losers by 13.7 (the winner gained more in 52% of pairs). Winner/loser
 pairs raised winners by 7.6 and losers by 0.9 (78%). With roles assigned at random: 4.9 and 4.4 (53%).
 The quiz did not improve over winners only, and one pair seed broke: see `overnight/POD_LOG.md` on
-`overnight-pod`.
+`main`.
 
 **Steadier rerun (2026-12-16, 16 pairs per step, decaying learning rate).** Less spread between seeds, but still
 level with winners only: quiz 37.5 vs 39.4, greedy 44.2 vs 45.0 (base 33.2 and 46.0). Pairs end without a boxed answer

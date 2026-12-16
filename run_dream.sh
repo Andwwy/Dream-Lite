@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# As run in Nov-Dec 2026: needs commit f0efaf7 or earlier (it merges adapters with dreamlite.merge, since removed; now: --adapter).
 # One dream night: imagine -> rehearse -> filter -> consolidate -> evaluate.
 #   bash run_dream.sh [seed] [model the night starts from]
 # Uses the same LoRA settings and training-token budget as B2 and B3 (budget.json).

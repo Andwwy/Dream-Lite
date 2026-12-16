@@ -4,7 +4,7 @@ Decided on the 4,500 MATH test problems outside MATH-500: voted beats the untrai
 2+ points (averaged over seeds), and beats outvoted in every seed. Written before any score was seen.
   python overnight/consolidate_stats.py                                    # job 130, as saved
   python overnight/consolidate_stats.py --dir results/overnight_pod/outputs_rescored
-  python overnight/consolidate_stats.py --arms voted=opsd2_voted_s{} outvoted=opsd2_outvoted_s{} other=opsd2_other_s{} --base c2_base
+  python overnight/consolidate_stats.py --arms voted=opsd2_voted_s{} outvoted=opsd2_outvoted_s{} other=opsd2_other_s{} --base c2_base,c2_base_b
 A tag with {} is filled with seeds 0-9 that have files; <tag>.mathtest.jsonl, <tag>.quiz.jsonl, <tag>.quiz_greedy.jsonl.
 """
 import argparse
