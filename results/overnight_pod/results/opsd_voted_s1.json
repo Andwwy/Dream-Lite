@@ -1,0 +1,74 @@
+{
+  "train": {
+    "method": "opsd",
+    "steps": 10,
+    "examples": 325,
+    "rollouts": 320,
+    "epochs_done": 0.98,
+    "train_tokens": 97259,
+    "hit_max_tokens": 0.047,
+    "empty": 0,
+    "skipped_long": 0,
+    "answer_match": 0.478,
+    "loss_first": 0.05408,
+    "loss_last": 0.02324,
+    "lr": 2e-05,
+    "seconds": 546.1,
+    "trainable_params": 69730304,
+    "peak_gpu_gb": 15.5,
+    "base": "Qwen/Qwen3-1.7B-Base",
+    "dtype": "bfloat16",
+    "seed": 1,
+    "rank": 64,
+    "alpha": 128,
+    "ref": "/workspace/runs/overnight/nights/teach5.voted.jsonl",
+    "batch": 32,
+    "refresh": 1,
+    "temperature": 1.1,
+    "clip": 0.0,
+    "max_new": 1024
+  },
+  "quiz": {
+    "accuracy": 37.73,
+    "tries": 3,
+    "n": 500,
+    "by_try": [
+      37.4,
+      38.2,
+      37.6
+    ],
+    "no_answer": 13.73,
+    "seconds": 70.1,
+    "sequences": 1500,
+    "output_tokens": 569307,
+    "output_tokens_per_s": 8116,
+    "mean_output_tokens": 379.5,
+    "hit_max_tokens": 0.088
+  },
+  "quiz_greedy": {
+    "accuracy": 48.0,
+    "tries": 1,
+    "n": 500,
+    "by_try": [
+      48.0
+    ],
+    "no_answer": 15.8,
+    "seconds": 20.0,
+    "sequences": 500,
+    "output_tokens": 181840,
+    "output_tokens_per_s": 9087,
+    "mean_output_tokens": 363.7,
+    "hit_max_tokens": 0.122
+  },
+  "mathtest": {
+    "accuracy": 43.42,
+    "n": 5000,
+    "no_answer": 901,
+    "seconds": 232.2,
+    "sequences": 5000,
+    "output_tokens": 1799149,
+    "output_tokens_per_s": 7747,
+    "mean_output_tokens": 359.8,
+    "hit_max_tokens": 0.123
+  }
+}

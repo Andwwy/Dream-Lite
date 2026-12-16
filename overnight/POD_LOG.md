@@ -255,3 +255,156 @@ Same weights, same versions, same pod, evaluated on 2026-12-07 and again today (
   mathtest and +2.4 on GSM8K instead of +2.1 and +2.8. It still holds.
 - The base gsmdev drop (83.0 -> 80.0, 21 right-to-wrong against 6 the other way) is larger than the flip count
   alone predicts and is unexplained.
+
+## 2026-12-16 winner/loser pair training, round 1 (written before any result)
+- Why: our runs so far trained on winners only (Huang et al.). IRPO (2404.19733, Fig. 2a) reports that this also
+  raises the losing solutions. ScPO (2411.04109) trains on winner/loser pairs chosen by vote, without labels.
+- Data (`dreamlite.pairs build`, saved big-night samples, no new generation): 15,035 dreamed problems; 10,914 have
+  no answer with 4 of 8 votes, 463 are unanimous, 338 have no usable finished loser, 22 are ties. 3,298 pairs:
+  2,998 train, 300 held out. Losers that only restate the winner in another notation are not used.
+- Arms, 3 seeds each, same pairs, weights, batch order and steps: `win` (winner term only), `pair` (ScPO loss,
+  beta 0.5, alpha 1), `rand` (as pair, roles swapped in a random half). LoRA r16, lr 1e-4, one pass; scored after
+  ~640 pairs (`_a`) and after all pairs (`_b`).
+- Quiz: 500 dev problems, gold labels, average of 3 sampled tries (T=0.8). No test set is touched.
+- Continue to round 2 only if `pair` beats both `win` and `rand` by at least 1.5 points at the better of the two
+  doses. With 3 seeds, differences under about 1.5 points are within noise.
+- Expectation: a small gain over `win` (ScPO's own round-1 MATH gap over winners-only was 0.6 points).
+
+### Result, 2026-12-16 09:10 UTC: did not pass at the full pass
+Temporary pod cmuzod42xo1yck (same 4090, price and volume; the usual host was full), 57 min, $0.84. Numbers:
+`python overnight/pairs_stats.py`. Full pass, 3 seeds, mean ± sd; base is one run.
+
+| Arm | quiz (3 tries, T=0.8) | per seed | quiz no answer | greedy | per seed |
+|---|---|---|---|---|---|
+| base | 33.2 | | 9.7% | 46.0 | |
+| win | 39.2 ± 0.7 | 38.7 40.0 38.8 | 2.9% | 45.6 ± 1.1 | 44.4 45.8 46.6 |
+| pair | 38.6 ± 4.9 | 40.0 42.6 33.1 | 10.7% | 43.1 ± 7.0 | 44.4 49.4 35.6 |
+| rand | 32.0 ± 2.3 | 34.3 31.8 29.7 | 11.8% | 43.9 ± 1.6 | 45.2 44.4 42.2 |
+
+- pair - win = -0.6 (+1.3, +2.6, -5.7): the rule (beat both by 1.5) fails. pair - rand = +6.6 on the quiz (all three
+  seeds), but -0.8 in greedy.
+- Only one of the nine ~640-pair checkpoints was scored before the time limit (pair seed 0: 39.3, greedy 45.8).
+- Held-out pairs, change in log-probability (winner / loser; share where the winner gained more):
+  win +14.1 / +13.7 (52%), pair +7.6 / +0.9 (78%), rand +4.9 / +4.4 (53%). This reproduces IRPO Fig. 2a on our model:
+  training on winners only raises losers about as much.
+- The 3-try quiz at T=0.8 rewards being less random: win gains 6.0 on it and -0.4 in greedy. Read both scores.
+- Seed 2 of `pair` broke (greedy: 83 problems lost, 31 gained against base; 14% no answer, often stopping without a
+  box). Likely cause, not tested: our steps are noisier and larger than ScPO's (about 6 pairs per step and a constant
+  lr, against 16 pairs and a decaying lr). `rand` also drifts down, as noisy updates would.
+
+## 2026-12-16 steadier pair training (job 120; written before any result)
+- Cause looked for in job 110: a step was one length-sorted batch under 3,000 tokens, so its size ran from 1 pair (long
+  ones; about 70 of 528 steps, estimated from text length) to 29, and every step counted the same. One long pair could
+  move the model as much as 29 short ones.
+- Change: each step averages 16 random pairs (187 steps) and the learning rate (peak 1e-4, 20 warmup steps) decays to
+  zero on a cosine. Same 2,980 pairs, one pass, loss, seeds 0-2 and quiz. Arms: `pair` and `win`.
+- Stable if every `pair` seed is at least 44.0 in greedy (base 46.0) and the sd of its quiz over seeds is under 2
+  (job 110: 35.6 worst, sd 4.9). Only then run several cycles.
+- Expected `pair` - `win` after one cycle: about +0.6 (ScPO, MATH, round 1), which 3 seeds cannot show. This run tests
+  stability, not whether pairs win.
+
+### Result, 2026-12-16 13:20 UTC: not stable enough (both parts of the rule fail)
+Temporary pod h06uatj67q0tb4 (US-IL-1, no volume; EU-RO-1 was full), 36 min, $0.50. `win` seed 2 was trained but not
+scored (time limit). `python overnight/pairs_stats.py steady`, `python overnight/lenient_score.py`.
+
+| Arm | quiz | per seed | quiz no answer | greedy | per seed |
+|---|---|---|---|---|---|
+| base | 33.2 | | 9.7% | 46.0 | |
+| win (2 seeds) | 39.4 ± 0.3 | 39.7 39.2 | 1.7% | 45.0 ± 0.8 | 45.6 44.4 |
+| pair | 37.5 ± 2.2 | 37.9 39.5 35.1 | 11.1% | 44.2 ± 2.8 | 47.0 44.2 41.4 |
+
+- Steadier than job 110 (quiz sd 4.9 -> 2.2, greedy sd 7.0 -> 2.8), but the worst greedy seed is 41.4 (needed 44.0).
+- Held-out change, winner / loser: pair +5.4 / +0.2, win +14.3 / +13.5. Same picture as job 110.
+- Where `pair` loses: it still ends without a box as often as the base model (11.1% against 9.7%), while `win` learns to
+  box (1.7%). Likely cause: we only allow losers that end with a box, so every winner and loser shares that ending and the
+  pair loss has nothing to teach about it.
+- Also accepting a final answer stated without a box, for every model: base 34.5 / 46.4 (quiz / greedy), win 39.4 / 45.0,
+  pair 39.3 / 45.3. So the remaining gap to `win` is formatting, and no arm beats the base model in greedy after one cycle.
+
+## 2026-12-16 how much the vote knows that greedy does not (saved outputs, no GPU)
+`python overnight/vote_headroom.py ../Dream-Lite/results/baselines/outputs`, `python overnight/vote_teaches.py`. Untrained model.
+
+| Set | greedy | one sample | vote of 3 | vote of 8 | vote of 8 - greedy |
+|---|---|---|---|---|---|
+| MATH-500 | 35.4 | 28.0 | 33.8 | 43.4 | +8.0 [+4.0, +12.0] |
+| GSM8K test | 73.3 | 60.6 | 68.8 | 79.5 | +6.2 [+4.2, +8.5] |
+| quiz (held out of MATH train) | 46.0 | 33.2 | 38.8 | not run | |
+
+- The vote does know more than greedy on both test sets, so "no headroom" does not explain our flat greedy scores.
+- On MATH train (7,000 problems, B3) the vote of 8 scores about 47.3, close to greedy on the quiz (46.0). Different
+  problems, so only indicative. The quiz comes from MATH train; whether the model saw that split in pretraining is untested.
+- Where the vote has 4-7 of 8 and wins over greedy: MATH-500 34 problems fixed, 5 broken; GSM8K 78 fixed, 15 broken.
+- In 2,322 of our 3,298 pairs (70%) greedy already gives the vote's answer; 782 (24%) differ, 194 (6%) have no greedy
+  answer. Only the last two groups can change a greedy answer. The loser in our pairs is the rarest answer, not
+  the one greedy gives.
+- Tried before, winners only on problems where greedy and vote differ (`big fix 1p`): dev +0.7, gsmdev +1.9, within noise.
+  Not tried: pairs there with the model's own greedy solution as the loser.
+
+## 2026-12-16 sets for comparing ways to consolidate voted dreams (built, not run)
+- `python -m dreamlite.teachable results/overnight_pod/nights/big.greedy.jsonl results/overnight_pod/nights/teach5
+  --min_votes 5 --held 45`. Saved samples only, no new generation, no gold answers.
+- Teachable = the vote is clear and the greedy answer is missing or different. With 4+ votes: 1,042 of 15,035 problems,
+  but 60% of them have exactly 4 votes. The sets use 5+ votes, the rule in our proposal (2026-11-22): 415 problems, 370 after dropping unclear answers
+  (9) and problems without a usable finished solution of both kinds (36); 325 train, 45 held out.
+- Same 325 problems in the same order: `teach5.voted` (OPSD reference with the voted answer), `teach5.outvoted`
+  (reference with another answer), `teach5.random` (any finished solution), `teach5.train` (winner = the voted
+  solution, loser = the greedy solution, 61 of them without an answer, 27 cut off at the token limit).
+- `random` is a weak control: 233 of its 325 references (72%) give the voted answer anyway. Use `outvoted` as the main one.
+- Checks: no 13-word overlap with the quiz problems or the full MATH test set, no copy of a training problem, at least one box in
+  every reference (corrected 2026-12-16: 12 voted and 16 outvoted have 2 or more), none of the outvoted or greedy answers equals the voted one. Both trainers load the files (tiny model, CPU;
+  OPSD from origin/chengming/opsd 4477732). Read by hand, 8 pairs: the voted answer is right in 6, two problems are broken.
+- OPSD at 10 steps of 32 uses 320 problems, so 325 is one pass with nothing to spare.
+- Differs between the methods: OPSD trains in the 4-shot test prompt, `pairs` in the bare prompt.
+- Plan, fixed now: gold OPSD's recipe (clip 0, lr 2e-5, grad-norm cap 1.0, 10 steps), seeds 0-2, `voted` against `outvoted`;
+  `pairs` on the same problems, seeds 0-2. Scores: the quiz and MATH test, greedy; gains split by whether base answered.
+  Success: `voted` beats both base and `outvoted` by 2+ points on average, and beats `outvoted` in every seed.
+- Correction, same day, before any run: the 5+ rule was first picked here by looking at gold answers of MATH-500 and GSM8K
+  test (vote right 17/27 and 34/60 at 4 votes, 18/22 and 47/53 at 5+), and MATH-500 was also to be the score. That lets the
+  test set choose the training data. The rule stays, because the proposal fixed it before any of these results. The score
+  changes: success is judged on the 4,500 MATH test problems outside MATH-500. MATH-500 is reported but decides nothing. Those 4,500
+  were scored for earlier recipes, so they are not untouched, but they did not choose anything in these sets.
+- What the sets can show: only whether confident votes (5-7 of 8) teach, not whether voting helps in general. At 5+ votes the
+  outvoted reference is usually wrong, so `voted` - `outvoted` mixes "right answers help" with "wrong ones hurt". `voted`
+  against base decides whether dreaming helps.
+
+## 2026-12-16 job 130: OPSD on voted dreams against the outvoted control and pairs. Rule FAILED.
+Pod lvsrpoyqsdow6z (4090, EU-RO-1 volume), 119 min, $1.78, stopped. 3 seeds each, base re-scored in the same job.
+`python overnight/consolidate_stats.py` (written before any score existed), `python overnight/consolidate_why.py` (after).
+
+| greedy | MATH 4,500 (decides) | MATH-500 | no answer (4,500) | quiz 3 tries | quiz greedy |
+|---|---|---|---|---|---|
+| base | 38.6 | 35.6 | 11.4% | 31.8 | 47.2 |
+| OPSD voted | 42.9 ± 0.8 (+4.4 [+3.1, +5.6]) | 42.6 | 19.7% | 38.5 | 47.1 |
+| OPSD outvoted | 42.0 ± 0.7 (+3.5 [+2.2, +4.7]) | 41.5 | 20.6% | 38.2 | 48.5 |
+| pairs | 38.8 ± 0.6 (+0.2 [-0.7, +1.2]) | 37.5 | 8.0% | 30.9 | 46.0 |
+
+- Rule: beats base by 2+ yes; beats outvoted by 2+ NO (+0.9 [+0.3, +1.6], seeds +1.0 +1.0 +0.7); in every seed yes.
+- About 80% of the gain is there when the teacher is shown a solution that lost the vote. The vote adds about 1 point.
+- What OPSD changed: solutions twice as long (median 125 -> 264 tokens). When it answers it is right more often (43.6 -> 53.5;
+  on the 2,545 problems base and all OPSD runs answered, 52.3 -> 62.1, outvoted 61.1), and it more often runs out
+  of room (7.9 -> 13.0%) or stops without a box (3.6 -> 6.9%). Level 1 falls (74.9 -> 72.5), levels 3-5 rise.
+- Suspected cause (not tested): the teacher prompt says "Now write your own step-by-step solution", so the model learns that
+  instruction, whatever the reference says. Gold OPSD on MATH-500 (42.4, one seed) is no higher than voted (42.6) or outvoted (41.5).
+- Greedy on the quiz does not move (47.2 -> 47.1) although the test gains 4.4. The quiz comes from MATH train, where base scores
+  much higher than on test; unexplained.
+- Missing controls: (1) untrained model with the same step-by-step sentence in its prompt, no training; (2) OPSD with that
+  sentence and no reference. Without them the gain cannot be credited to dreaming.
+- Are voted and outvoted references about equally often right, so that the runs had to match? No. 40 random problems of the 325 were solved
+  by Claude before seeing either answer (seed 7): 9 have no single clear answer; on the other 31 the voted answer is right 28 times and
+  the outvoted one 0 times. Real test problems picked by the same rule: voted 59 of 68, outvoted about 3 of 68. So a gap of about 90 points
+  in reference correctness changed the MATH score by 0.9.
+
+## 2026-12-16 next job, fixed before running (not run): what is OPSD's gain made of?
+- `unvoted`: 325 random problems out of all 15,110 dreamed ones, each with one random finished attempt, no voting at any step
+  (`dreamlite/unvoted.py`, `nights/unvoted.jsonl`). 67% of them have at most 3 of 8 votes. 30 solved by Claude before seeing the
+  model's answers: 15 have no single clear answer; on the other 15 the reference is right 3 times. 14 of the 325 references have more than one box.
+- `noref`: OPSD on the same 325 voted problems, the teacher gets only the instruction, no solution.
+- `prompt`: untrained model with the teacher's instruction in its prompt, no training.
+- Seeds 0-2 for both OPSD runs, same recipe, scoring and 4,500 problems as job 130; compare with untrained 38.6, voted 42.9, outvoted 42.0.
+- Not run: a random attempt on the same 325 problems (`teach5.random`). 72% of those are the voted answer, so it should land
+  between 42.0 and 42.9, too close to tell apart with 3 seeds.
+- Reading: `unvoted` beats untrained by 2+ and is within 1 point of voted -> voting is not needed for this gain. `unvoted` 2+ below
+  voted -> picking problems by votes matters, even though the reference's answer hardly does.
+- Prompt check: "step-by-step" appears only in the OPSD teacher prompt (opsd.py line 46). Greedy, the 8-sample votes, dream solving and the quiz
+  all use the same 4-shot prompt, whose examples are short worked solutions; the first method trains on the bare problem. So the gain of
+  voting over greedy (MATH-500 35.4 -> 43.4) is not a prompt effect. OPSD's gain is confounded by that sentence.

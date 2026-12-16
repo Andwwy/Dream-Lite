@@ -1,0 +1,56 @@
+{
+  "train": {
+    "arm": "pair",
+    "seed": 1,
+    "pairs": 2980,
+    "steps": 528,
+    "lr": 0.0001,
+    "beta": 0.5,
+    "alpha": 1.0,
+    "rank": 16,
+    "batch_tokens": 3000,
+    "data": "/workspace/runs/overnight/nights/pairs",
+    "seconds": 134.8,
+    "held_out": {
+      "winner_change": 7.614,
+      "loser_change": 1.798,
+      "winner_preferred": 0.7367,
+      "winner_preferred_base": 0.6767,
+      "winner_gained_more": 0.7667
+    },
+    "loss_first": 0.5359,
+    "loss_last": 0.3797
+  },
+  "quiz": {
+    "accuracy": 42.6,
+    "tries": 3,
+    "n": 500,
+    "by_try": [
+      41.8,
+      41.8,
+      44.2
+    ],
+    "no_answer": 7.53,
+    "seconds": 40.5,
+    "sequences": 1500,
+    "output_tokens": 332699,
+    "output_tokens_per_s": 8208,
+    "mean_output_tokens": 221.8,
+    "hit_max_tokens": 0.039
+  },
+  "quiz_greedy": {
+    "accuracy": 49.4,
+    "tries": 1,
+    "n": 500,
+    "by_try": [
+      49.4
+    ],
+    "no_answer": 9.4,
+    "seconds": 14.5,
+    "sequences": 500,
+    "output_tokens": 112774,
+    "output_tokens_per_s": 7804,
+    "mean_output_tokens": 225.5,
+    "hit_max_tokens": 0.072
+  }
+}

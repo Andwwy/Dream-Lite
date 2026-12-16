@@ -1,0 +1,24 @@
+{
+  "train": {
+    "arm": "win",
+    "seed": 2,
+    "pairs": 640,
+    "steps": 115,
+    "lr": 0.0001,
+    "beta": 0.5,
+    "alpha": 1.0,
+    "rank": 16,
+    "batch_tokens": 3000,
+    "data": "/workspace/runs/overnight/nights/pairs",
+    "seconds": 24.7,
+    "held_out": {
+      "winner_change": 13.297,
+      "loser_change": 12.623,
+      "winner_preferred": 0.6833,
+      "winner_preferred_base": 0.6767,
+      "winner_gained_more": 0.51
+    },
+    "loss_first": 0.1921,
+    "loss_last": 0.1599
+  }
+}
