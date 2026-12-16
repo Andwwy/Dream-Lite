@@ -465,6 +465,8 @@ First method: voted minus vote-ignored +0.8 [-0.2, +1.7], not established.
   adapter's effect within each engine (slope 1 = fully applied; the job stops outside 0.5-1.5).
 - Finished jobs sat in `pod/queue/`, where the worker would have run them again over the old adapters. They are in `pod/queue/done/`.
 - A restarted job 140 skips finished runs; its low-memory retry keeps the generation batch, so a seed's arms still draw the same attempts.
+- 99 bugs planted on purpose: the tests caught 74. New tests cover the missed ones that could spoil job 140 (seeds that do not differ,
+  arms paired with the wrong seed, the PASS/FAIL line, missing stop strings, the loss per token).
 - The 85 dreamed problems dropped for MATH-test overlap share stock wording (13 words in a row); they are not copies.
 
 **Next: job 140** (written, not run; about 2 h 40 min, $2.40). Sets teach6, 325 problems (278 also in job 130's set): voted, outvoted,

@@ -141,7 +141,7 @@ class Fake:
     def eval(self): pass
 
     def generate(self, input_ids, attention_mask, pad_token_id, **kw):
-        assert pad_token_id == E
+        assert pad_token_id == E and kw["stop_strings"] == data.MATH_STOP and kw["eos_token_id"] == E, kw
         rows = [g for g, _, _ in cases]
         w = max(len(g) for g in rows)
         return torch.cat([input_ids, torch.tensor([g + [E] * (w - len(g)) for g in rows])], 1)
@@ -167,7 +167,8 @@ class EndLikely(torch.nn.Module):
         return out
 
 
-model.lm_head = EndLikely(model.lm_head, 1.0)
+for l in wrapped.values(): torch.nn.init.zeros_(l.B)      # the draws below must not depend on what the tests above trained
+model.lm_head = EndLikely(model.lm_head, 0.3)
 model.generation_config.eos_token_id = E          # as in Qwen3-1.7B-Base's config
 torch.manual_seed(1)
 got, hits = opsd.rollouts(model, tok, [opsd.student_prompt(prefix4, f"{i}+{i}?") for i in range(12)], max_new=10,
@@ -208,3 +209,38 @@ finally:
 shown = {x[1]: real_tp(*x).split("Problem:\n")[-2].split("\n\nSolution:")[0] for x in seen}
 assert shown == {"What is 2+2?": "What is 3+3?", "What is 5+5?": "What is 5+5?"}, shown
 print("ok 11: the teacher's example shows the problem its reference solves")
+
+# 12. a seed sets its own LoRA start and problem order, and the same seed gives the same ones
+with tempfile.TemporaryDirectory() as d:
+    f = f"{d}/refs.jsonl"
+    open(f, "w").write("".join(json.dumps(dict(problem=f"What is {i}+1?", solution=f"$\\boxed{{{i + 1}}}$.")) + "\n" for i in range(50)))
+    order = [[r["problem"] for r in opsd.load_refs(f, s)] for s in (0, 1, 0)]
+assert order[0] == order[2] != order[1] and sorted(order[0]) == sorted(order[1]), order
+starts = []
+for s in (0, 1, 0):
+    opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=lambda x: None, **dict(kw, seed=s, steps=1, lr=0.0, max_new=4))
+    starts.append(torch.cat([l.A.detach().flatten().clone() for l in wrapped.values()]))
+assert torch.equal(starts[0], starts[2]) and (starts[0] - starts[1]).abs().mean() > 1e-3
+print("ok 12: seeds differ in LoRA start and problem order")
+
+# 13. a step's loss is the KL summed over the attempts' tokens / the number of those tokens, however it is split up
+real_loss, losses = opsd.opsd_loss_sum, []
+for mb in (1, 2, 4):
+    sums, n_tok, logs = [], [], []
+
+    def spy(m, w, items, **k):
+        out = real_loss(m, w, items, **k) * 1000      # the random model's KL is tiny and the log rounds it
+        sums.append(out.item()); n_tok.extend(len(c) for *_, c in items)
+        return out
+    opsd.opsd_loss_sum = spy
+    try:
+        opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=logs.append,
+                        **dict(kw, steps=1, micro_batch=mb, clip=0.0, max_new=10))
+    finally:
+        opsd.opsd_loss_sum = real_loss
+    rec = json.loads(logs[0])
+    assert len(n_tok) == 4 and len(sums) == 4 // mb and len(set(n_tok)) > 1, (n_tok, sums)     # attempts of different lengths
+    assert rec["loss"] > 0 and abs(rec["loss"] - sum(sums) / sum(n_tok)) < 1e-4, (rec, sums, n_tok)
+    losses.append(rec["loss"])
+assert max(losses) - min(losses) < 1e-3, losses
+print(f"ok 13: loss per token {losses[0]}, the same for micro-batches of 1, 2 and 4")

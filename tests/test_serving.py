@@ -140,7 +140,7 @@ print("ok 3: untrained and trained run through identical engine settings; the ad
 
 # 4. quiz and evaluate take --adapter and save each completion's finish reason; formats otherwise unchanged
 from dreamlite import data, quiz, evaluate
-rows = [dict(problem=f"{i}+1?", solution="\\boxed{2}", answer="2", level="Level 1", type="Algebra") for i in range(3)]
+rows = [dict(problem=f"{i}+1?", solution="\\boxed{2}", answer=str(i + 2), level="Level 1", type="Algebra") for i in range(3)]
 data.math_train_dev = lambda: (rows, rows)
 data.math_test = lambda: rows
 for mod, args, outs in ((quiz, ["--tag", "t", "--mathtest"], ["t.quiz", "t.quiz_greedy", "t.mathtest"]),
@@ -150,7 +150,9 @@ for mod, args, outs in ((quiz, ["--tag", "t", "--mathtest"], ["t.quiz", "t.quiz_
     mod.main()
     assert all(c[1] is not None for c in calls if c[0] == "generate"), calls
     for o in outs:
-        rec = json.loads((tmp / "runs" / "outputs" / f"{o}.jsonl").read_text().splitlines()[0])
+        recs = [json.loads(l) for l in (tmp / "runs" / "outputs" / f"{o}.jsonl").read_text().splitlines()]
+        assert [r["gold"] for r in recs] == ["2", "3", "4"], recs                 # each problem keeps its own answer
+        rec = recs[0]
         k = len(rec["answers"])
         assert rec["finish"] == ["stop", "length", "stop"][:k], rec
 print("ok 4: quiz and evaluate apply --adapter and save one finish reason per completion")

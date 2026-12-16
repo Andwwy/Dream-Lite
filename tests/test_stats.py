@@ -68,3 +68,39 @@ with tempfile.TemporaryDirectory() as d:
     assert [r["correct"] for r in new] == [True, False, True, [True, False]], new
     assert new[1]["gold"] == normalize("1, 2") and s["fixed"] == 3 and s["broken"] == 1 and s["from_saved_answers"], s
 print("ok 3: rescore", s)
+
+# 4. the decision printed for job 140, on made-up files with known gaps. Every seed has its own level, so pairing voted
+#    with another seed's outvoted would show; the old job's files in the same folder must not be read
+import contextlib, io, re
+import consolidate_stats as cs
+KEEP = [i for i in range(5000) if i not in cs.M500]
+
+
+def decision(voted, outvoted, base=(38, 38)):
+    with tempfile.TemporaryDirectory() as d:
+        def run(tag, pct):
+            right = set(KEEP[:round(45 * pct)])
+            Path(d, f"{tag}.mathtest.jsonl").write_text("".join(
+                json.dumps(dict(pred="1", correct=i in right)) + "\n" for i in range(5000)))
+        for t, p in zip(("c2_base", "c2_base_b"), base): run(t, p)
+        for s in range(3):
+            run(f"opsd2_voted_s{s}", voted[s]); run(f"opsd2_outvoted_s{s}", outvoted[s]); run(f"opsd2_other_s{s}", 40)
+        run("c_base", 90); run("opsd_voted_s0", 1)
+        argv, buf = sys.argv, io.StringIO()
+        doc = re.search(r"--arms voted=opsd2.*", cs.__doc__).group(0).split()     # the documented command itself
+        sys.argv = ["consolidate_stats.py", "--dir", d] + doc
+        try:
+            with contextlib.redirect_stdout(buf): cs.main()
+        finally:
+            sys.argv = argv
+        return buf.getvalue()
+
+
+for voted, outvoted, gaps, verdict in [((43, 49, 46), (40, 45, 41), [3.0, 4.0, 5.0], "PASS"),
+                                       ((50, 44, 47), (42, 45, 41), [8.0, -1.0, 6.0], "FAIL"),    # one seed is behind
+                                       ((43, 49, 46), (42, 47.5, 45), [1.0, 1.5, 1.0], "FAIL"),   # ahead, by less than 2
+                                       ((39, 39, 39), (30, 31, 32), [9.0, 8.0, 7.0], "FAIL")]:    # not 2 over untrained
+    out = decision(voted, outvoted)
+    assert out.count("['c2_base', 'c2_base_b']") == 2 and "untrained 38.0 [38.0, 38.0]" in out, out
+    assert f"per seed {gaps}" in out and out.split("RULE (3 seeds)")[1].split("\n")[0].endswith(f"{gaps} -> {verdict}"), out
+print("ok 4: PASS/FAIL line and per-seed gaps of the documented job-140 command")
