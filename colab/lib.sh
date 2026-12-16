@@ -23,6 +23,8 @@ d, o = json.load(open(sys.argv[1])), dict(tag=sys.argv[2])
 for k in ("dev", "gsmdev", "math500", "gsm8k", "mathtest", "mmlu"):
     if k in d:
         o[k] = d[k]["accuracy"]
+        if "mean_output_tokens" in d[k]:
+            o[k + "_len"] = d[k]["mean_output_tokens"]
 # Split each selection/test set by whether b0_t4 gave an answer there (analysis.md section 0):
 # gains on the b0-unanswered problems are mostly "learned to finish with a box", not better reasoning.
 import os
@@ -76,4 +78,20 @@ rr1_samples() {
   [ -s $R/nights/rr1.samples.jsonl ] || $PY -m dreamlite.rehearse --tag rr1 --seed 1 \
       --questions overnight/data/n1_agree3plus.jsonl --subdir nights --out $R --save_samples
   echo $R/nights/rr1.samples.jsonl
+}
+
+# rr1_data vote|fmt: the two arms of the vote-vs-format comparison, built from the rr1 samples if missing.
+#   vote: agreement 5-7 of 8, first 2 majority solutions; fmt: votes ignored, 594 random problems,
+#   2 random answered samples each. Both cleaned with curate --first_match. Prints the path.
+rr1_data() {
+  local S; S=$(rr1_samples | tail -n 1)
+  if [ "$1" = vote ]; then
+    [ -s $R/nights/rr1_57fm.jsonl ] || { $PY -m dreamlite.refilter $S $R/nights/rr1_57.raw.jsonl --lo 5 --hi 7 --per_problem 2 >&2
+      $PY -m dreamlite.curate $R/nights/rr1_57.raw.jsonl $R/nights/rr1_57fm.jsonl --first_match >&2; }
+    echo $R/nights/rr1_57fm.jsonl
+  else
+    [ -s $R/nights/rr1_fmt.jsonl ] || { $PY -m dreamlite.refilter $S $R/nights/rr1_fmt.raw.jsonl --lo 0 --hi 8 --any_sample --max_problems 594 --per_problem 2 >&2
+      $PY -m dreamlite.curate $R/nights/rr1_fmt.raw.jsonl $R/nights/rr1_fmt.jsonl --first_match >&2; }
+    echo $R/nights/rr1_fmt.jsonl
+  fi
 }

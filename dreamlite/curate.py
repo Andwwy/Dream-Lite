@@ -142,7 +142,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("inp", help="kept-pairs jsonl of {problem, solution}")
     ap.add_argument("out", help="cleaned jsonl")
-    ap.add_argument("--per_problem", type=int, default=2, choices=[1, 2], help="solutions kept per problem")
+    ap.add_argument("--per_problem", type=int, default=2, help="solutions kept per problem")
     ap.add_argument("--max_chars", type=int, help="drop solutions longer than this after trimming")
     ap.add_argument("--first_match", action="store_true",
                     help="cut after the first box equal to the last one (drops digressions between them)")
