@@ -2,7 +2,7 @@
 
   DREAMLITE_DTYPE=float32 python tests/test_opsd.py
 """
-import sys, json, tempfile, torch
+import sys, json, math, tempfile, torch
 sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[1]))
 from transformers import AutoTokenizer, Qwen3Config, Qwen3ForCausalLM
 from dreamlite import opsd
@@ -94,3 +94,115 @@ assert full["train_tokens"] == again["train_tokens"], (full, again)
 assert [json.loads(x)["loss"] for x in res_logs[1:]] == [r["loss"] for r in recs[2:]], (res_logs, recs)
 print(f"ok 6: resume from step 2 matches the uninterrupted run (max weight diff {diff:.1e}); "
       f"{len(rolls)} rollouts logged, last step max_len {recs[-1]['max_len']} hit_max {recs[-1]['hit_max']}")
+
+# 7. the teacher's prompt is the student's prompt plus one worked example in the examples' own format;
+#    nothing else differs, in text and in tokens
+from dreamlite import data
+prefix4 = ("Problem:\nIf $g(x) = 2x^2+2x-1$, what is $g(2)$?\n\nSolution:\nWe have $g(2) = 8+4-1 = \\boxed{11}.$\n\n"
+           "Problem:\nFind $n$ with $n \\equiv 7 \\pmod{5}$.\n\nSolution:\nLet $y = 3^x.$  Then\n\\[y^2 = 4.\\]"
+           "Thus $\\boxed{2}$.\n\n")
+problem = "What is $1+1$?\n\nGive a number."      # a blank line in the problem is the same for both
+for ref, ref_seen in [("$1+1=\\boxed{2}$.", "$1+1=\\boxed{2}$."),
+                      ("First,\n\nwe add.\n \n\nSo $\\boxed{2}$. \n", "First,\nwe add.\nSo $\\boxed{2}$."),
+                      ("  \\[1+1=2\\]\n\n\n$\\boxed{2}$", "\\[1+1=2\\]\n$\\boxed{2}$")]:
+    s, t = opsd.student_prompt(prefix4, problem), opsd.teacher_prompt(prefix4, problem, ref)
+    example = f"Problem:\n{problem}\n\nSolution:\n{ref_seen}\n\n"
+    assert s == data.math_prompt(prefix4, problem), s
+    assert t == prefix4 + example + data.math_prompt("", problem), repr(t)
+    assert "Reference" not in t and "Now write" not in t
+    # a blank line still always means the end of a problem or a solution
+    assert t.count("\n\n") == s.count("\n\n") + example.count("\n\n") == s.count("\n\n") + 2 + problem.count("\n\n")
+    ids_s, ids_t, ids_p, ids_e = (tok(x)["input_ids"] for x in (s, t, prefix4, example))
+    k = len(ids_p)
+    assert ids_s[:k] == ids_p and ids_t == ids_p + ids_e + ids_s[k:], (ids_s, ids_t)
+print("ok 7: teacher prompt == student prompt + one worked example (text and tokens)")
+
+# 8. rollouts keep the model's own end-of-text token, nothing after a stop string, and flag only
+#    attempts that ran out of tokens
+E, max_new = tok.eos_token_id, 8
+ids_of = lambda x: tok(x, add_special_tokens=False)["input_ids"]
+cases = [  # generated tokens (before the end-of-text fill), what is kept, hit_max
+    (ids_of(" x = 2") + [E], ids_of(" x = 2") + [E], False),                    # model stops itself
+    ([E], [E], False),                                                          # stops at once
+    (ids_of(" so 3.\n\nProblem:"), ids_of(" so 3.\n\nProblem:"), False),         # stop string, then fill
+    (ids_of(" 3.\n\nProblem:\n"), ids_of(" 3.\n\nProblem:\n"), False),           # token runs past it
+    (ids_of("Problem:"), ids_of("Problem:"), False),                            # "\nProblem:" across the prompt
+    (ids_of(" a b c d e\n\nProblem:"), ids_of(" a b c d e\n\nProblem:"), False),  # stop string at the limit
+    (ids_of(" a b c d e f g h"), ids_of(" a b c d e f g h"), True),             # limit
+    (ids_of(" a b c d e f g") + [E], ids_of(" a b c d e f g") + [E], False),     # end-of-text at the limit
+]
+assert all(len(g) <= max_new for g, _, _ in cases)
+
+
+class Fake:
+    """generate() returns fixed continuations, filled with end-of-text like the real one."""
+    def eval(self): pass
+
+    def generate(self, input_ids, attention_mask, pad_token_id, **kw):
+        assert pad_token_id == E
+        rows = [g for g, _, _ in cases]
+        w = max(len(g) for g in rows)
+        return torch.cat([input_ids, torch.tensor([g + [E] * (w - len(g)) for g in rows])], 1)
+
+
+prompts = [opsd.student_prompt(prefix4, "1+1?")] * len(cases)
+got, hits = opsd.rollouts(Fake(), tok, prompts, max_new=max_new, temperature=1.1, top_p=1.0, top_k=0,
+                          gen_batch=len(cases))
+for (g, want, want_hit), c, h in zip(cases, got, hits):
+    assert c == want and h == want_hit, (tok.decode(g), tok.decode(c), h)
+print(f"ok 8: rollouts keep end-of-text ({len(cases)} cases); hit_max {sum(hits)} of {len(cases)}")
+
+# 9. the same through the real generate(): make end-of-text likely, so some attempts end with it at
+#    different points and others run to the limit
+class EndLikely(torch.nn.Module):
+    def __init__(self, head, bias):
+        super().__init__()
+        self.head, self.bias = head, bias
+
+    def forward(self, h):
+        out = self.head(h)
+        out[..., E] = out.max(-1).values + self.bias      # p(end-of-text) at most 1/(1 + 19 e^-bias) after top_k=20
+        return out
+
+
+model.lm_head = EndLikely(model.lm_head, 1.0)
+model.generation_config.eos_token_id = E          # as in Qwen3-1.7B-Base's config
+torch.manual_seed(1)
+got, hits = opsd.rollouts(model, tok, [opsd.student_prompt(prefix4, f"{i}+{i}?") for i in range(12)], max_new=10,
+                          temperature=1.1, top_p=0.95, top_k=20, gen_batch=6)
+ends = [c.index(E) + 1 if E in c else None for c in got]
+assert all(e is None or e == len(c) for e, c in zip(ends, got)), got           # nothing after end-of-text
+assert all(h == (e is None and len(c) == 10) for e, c, h in zip(ends, got, hits)), (got, hits)
+assert any(e is not None and 1 < e < 10 for e in ends) and any(hits), (ends, hits)
+print(f"ok 9: real generate: end-of-text kept at {sorted(e for e in ends if e)}; {sum(hits)} hit the limit")
+
+# 10. one training step on such attempts: the end-of-text token is scored, hit_max comes from the flags
+torch.manual_seed(2)
+logs, rolls = [], []
+st = opsd.train_opsd(model, tok, wrapped, refs, prefix4, on_rollouts=rolls.extend, log=logs.append,
+                     **dict(kw, steps=1, batch=8, max_new=10, log_rollouts=8))
+rec = json.loads(logs[0])
+assert rec["hit_max"] == sum(r["hit_max"] for r in rolls) / 8 and math.isfinite(rec["loss"]), (rec, rolls)
+assert any(r["completion"].endswith(tok.eos_token) for r in rolls), rolls
+print(f"ok 10: a step on attempts ending in end-of-text: {rec}")
+
+# 11. the "other" control: a reference solving a different problem is shown with that problem, then the
+#     student's problem follows; without shown_problem the example repeats the student's problem
+with tempfile.TemporaryDirectory() as d:
+    f = f"{d}/refs.jsonl"
+    open(f, "w").write(json.dumps(dict(problem="What is 2+2?", solution="$3+3=\\boxed{6}$.", shown_problem="What is 3+3?"))
+                       + "\n" + json.dumps(dict(problem="What is 5+5?", solution="$5+5=\\boxed{10}$.")) + "\n")
+    got = {r["problem"]: r for r in opsd.load_refs(f, 0)}
+assert got["What is 2+2?"]["shown"] == "What is 3+3?" and got["What is 5+5?"]["shown"] is None, got
+t = opsd.teacher_prompt(prefix4, "What is 2+2?", "$3+3=\\boxed{6}$.", "What is 3+3?")
+assert t == prefix4 + "Problem:\nWhat is 3+3?\n\nSolution:\n$3+3=\\boxed{6}$.\n\n" + data.math_prompt("", "What is 2+2?"), t
+seen = []
+real_tp = opsd.teacher_prompt
+opsd.teacher_prompt = lambda *x: seen.append(x) or real_tp(*x)
+try:
+    opsd.train_opsd(model, tok, wrapped, list(got.values()), prefix4, **dict(kw, steps=1, batch=2, max_new=4))
+finally:
+    opsd.teacher_prompt = real_tp
+shown = {x[1]: real_tp(*x).split("Problem:\n")[-2].split("\n\nSolution:")[0] for x in seen}
+assert shown == {"What is 2+2?": "What is 3+3?", "What is 5+5?": "What is 5+5?"}, shown
+print("ok 11: the teacher's example shows the problem its reference solves")

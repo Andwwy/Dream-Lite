@@ -26,7 +26,7 @@ print("cosine between weight changes")
 show("voted vs voted, other seed",g(lambda x,y:x[0]==y[0]=="v")); show("outvoted vs outvoted, other seed",g(lambda x,y:x[0]==y[0]=="o"))
 show("voted vs outvoted, other seed",g(lambda x,y:{x[0],y[0]}=={"v","o"} and x[1]!=y[1])); show("voted vs outvoted, same seed",g(lambda x,y:{x[0],y[0]}=={"v","o"} and x[1]==y[1]))
 show("voted vs pairs",g(lambda x,y:{x[0],y[0]}=={"v","p"}))
-A={k:[json.loads(l)["pred"] for l in (R/"outputs"/f"{t}.mathtest.jsonl").open()] for k,t in T.items() if k[0]!="p"}
+A={k:[json.loads(l)["pred"] for l in (R/"outputs_rescored"/f"{t}.mathtest.jsonl").open()] for k,t in T.items() if k[0]!="p"}
 ix=[i for i in range(5000) if i not in M5]
 def same(x,y): return 100*st.mean(A[x][i] is not None and A[y][i] is not None and (A[x][i]==A[y][i] or equiv(A[x][i],A[y][i])) for i in ix)
 S={p:same(*p) for p in itertools.combinations(A,2)}; h=lambda f:[c for (x,y),c in S.items() if f(x,y)]

@@ -4,7 +4,8 @@
   python -m dreamlite.greedy build  GREEDY.jsonl OUT.jsonl --mode fix|low [--lo 5 --hi 7] [--per_problem 2]
 
 `solve` decodes each problem greedily with the evaluation prompt (4-shot, boxed) and stores the greedy
-text and answer next to the saved samples, majority answer and agreement.
+text, finish reason and answer next to the saved samples, majority answer and agreement. A greedy solution that
+hit the token limit has no answer (rehearse.answer).
 
 `build` modes (the majority answer of the k samples is the label; the greedy answer is never trusted):
   fix  problems in lo..hi whose greedy answer is missing or differs from the majority: the cases where
@@ -20,20 +21,26 @@ import random
 from pathlib import Path
 
 
+def wanted(r, min_agree):
+    """Problems worth a greedy solution."""
+    return r["agree"] >= min_agree and r["majority"] is not None
+
+
 def solve(a):
     from . import data
-    from .answers import extract_math, normalize
     from .infer import generate, load_llm
+    from .rehearse import answer
     rows = [json.loads(l) for l in Path(a.samples).read_text().splitlines() if l]
-    rows = [r for r in rows if r["agree"] >= a.min_agree and r["majority"] is not None]
+    rows = [r for r in rows if wanted(r, a.min_agree)]
     train, _ = data.math_train_dev()
     prefix = data.math_prefix(train, "boxed")
     llm = load_llm(a.model)
-    texts, st = generate(llm, [data.math_prompt(prefix, r["problem"]) for r in rows], temperature=0.0,
-                         max_tokens=1024, stop=data.MATH_STOP)
-    for r, (t,) in zip(rows, texts):
+    outs, st = generate(llm, [data.math_prompt(prefix, r["problem"]) for r in rows], with_finish=True, temperature=0.0,
+                        max_tokens=1024, stop=data.MATH_STOP)
+    for r, ((t, f),) in zip(rows, outs):
         r["greedy"] = t.strip()
-        r["greedy_answer"] = normalize(extract_math(t))
+        r["greedy_finish"] = f
+        r["greedy_answer"] = answer(t, f)
     Path(a.out).write_text("\n".join(json.dumps(r) for r in rows) + "\n")
     print(json.dumps(dict(problems=len(rows), **st)), flush=True)
 

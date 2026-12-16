@@ -408,3 +408,54 @@ Pod lvsrpoyqsdow6z (4090, EU-RO-1 volume), 119 min, $1.78, stopped. 3 seeds each
 - Prompt check: "step-by-step" appears only in the OPSD teacher prompt (opsd.py line 46). Greedy, the 8-sample votes, dream solving and the quiz
   all use the same 4-shot prompt, whose examples are short worked solutions; the first method trains on the bare problem. So the gain of
   voting over greedy (MATH-500 35.4 -> 43.4) is not a prompt effect. OPSD's gain is confounded by that sentence.
+
+## 2026-12-16 audit of the whole setup: what was wrong, what changed
+Ten independent checks of prompts, trainer, dreams, sets, scoring, statistics, first method, leaks, design and jobs.
+Commit f0efaf7 holds everything exactly as run. No new training yet: the effect of the fixes is NOT known.
+
+**Wrong, and fixed**
+- *Teacher prompt* (`opsd.py`). Only the teacher was told "Now write your own step-by-step solution ...", under a
+  "Reference solution:" header. Both OPSD arms took on the same new style (blank lines per answer 0.14 -> 3.3 voted,
+  3.0 outvoted). Now: the student's own prompt plus one worked example, nothing else.
+- *Stopping* (`opsd.py`). The student's own end-of-text token was stripped as padding (168 of 240 logged attempts), so
+  the decision to stop was never trained. Kept now.
+- *Rounding* (`lora.merge`, deleted). Adapters were added into bfloat16 weights before testing; a change the size of
+  OPSD's is partly rounded away. How much is not measured on the real model (simulation: about half). Adapters are now
+  served beside the base (`--adapter`); `check_serving` measures it first thing in job 140.
+- *Scorer* (`answers.py`). "The final answer is $\boxed{6}$" was not read as 6 (OPSD writes this, others hardly ever), and
+  a list equalled its first item ("1" = "1,2,10").
+- *Votes* (`rehearse.py`, `data.MATH_STOP`). Unfinished attempts voted; after some problems the model re-solved the 4
+  prompt examples and their answers were counted. `revote.py` re-voted the saved dreams without a GPU (`big2`).
+- *Dreamed problems* (`imagine.py`). Texts holding their own answer or a second problem passed; the copy check missed
+  4,500 of the 5,000 MATH test problems.
+- *References* (`curate.py`, `teachable.py`). 7 of 325 outvoted solutions gave the voted answer first and then ran on.
+- *First method's control* (`refilter.py`). "Vote ignored" used other, shakier problems (2.8 votes on average, against 5.9), so
+  its gap to voted is not the vote alone.
+- *Ranges* (`consolidate_stats.py`). They counted luck in the problems only, not in the seeds.
+
+**Job 130 re-graded** (`consolidate_stats.py --dir results/overnight_pod/outputs_rescored`), MATH 4,500:
+
+| | accuracy | against untrained (3 runs) |
+|---|---|---|
+| untrained | 38.6 | |
+| OPSD voted | 43.6 | +4.9 [+3.4, +6.5] |
+| OPSD outvoted | 42.5 | +3.9 [+2.1, +5.6] |
+| pairs | 38.6 | -0.0 [-1.2, +1.2] |
+
+Voted minus outvoted, paired by seed: +1.1 [+0.4, +1.8] (+1.0, +1.0, +1.3). The rule (2+) still FAILS. Not seen on the quiz:
++0.1 [-1.8, +2.0] with 3 tries, -1.2 [-3.5, +1.1] greedy. These runs still carry the old teacher prompt, stopping and rounding.
+First method: voted minus vote-ignored +0.8 [-0.2, +1.8], not established.
+
+**Corrections to the entries above**
+- "When it answers it is right more often (43.6 -> 53.5)" compared different problems. On the 3,986 the untrained model
+  answered: 43.5 -> 47.0 voted, 45.9 outvoted. "Level 1 falls" is gone after re-grading (74.9 -> 74.5).
+- Quiz flat, test up: OPSD breaks 25-29% of right answers and fixes 23-26% of wrong ones on both; the untrained model starts
+  at 47 on the quiz and 39 on the test, so on the quiz the two cancel. The quiz comes from MATH train.
+- The untrained model scores 41.4 on the 4,500 (41.2 on all 5,000) with the Minerva examples instead of ours: part of any gain over
+  our untrained score is what a better prompt gives for free.
+- Pairs trained for one pass over 325 pairs (the paper: 10), so "+0" says little about the method.
+
+**Next: job 140** (written, not run; about 2 h 40 min, $2.40). Sets teach6, 325 problems: voted, outvoted, and `other` = the teacher
+sees a solved DIFFERENT problem. Rule unchanged: on the 4,500, voted beats untrained by 2+ and outvoted by 2+, and outvoted in every seed.
+Reading, fixed now: voted up, outvoted not -> the vote is passed on. Voted = outvoted, both above other -> any solution to this
+problem helps. All three equal -> any extra example does. All near untrained -> the old gain was the instruction.

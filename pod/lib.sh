@@ -1,19 +1,22 @@
 # Helpers for pod jobs (RTX 4090, bf16). Sourced by every job in the queue.
-# Everything goes under $O on the persistent volume, except merged models ($M, container disk).
+# Everything goes under $O on the persistent volume. Adapters are scored beside the base (--adapter), never merged:
+# a bfloat16 merge rounds away much of a small change. Queue jobs before 140, colab/ and run_*.sh need commit f0efaf7 or earlier.
 set -euo pipefail
 export HF_HOME=/workspace/hf
 unset DREAMLITE_DTYPE DREAMLITE_GRAD_CKPT
 PY=/root/venv/bin/python
 O=/workspace/runs/overnight          # results/ adapters/ nights/ outputs/ logs/
-M=/root/merged
 REPO=/root/Dream-Lite
 BASE=Qwen/Qwen3-1.7B-Base
 B0=b0_pod                            # base model on this pod: reference for the answered/unanswered split
 T=$($PY -c "import json;print(json.load(open('/workspace/runs/baselines/budget.json'))['tokens'])")   # 2,114,887
 NIGHT1=/workspace/runs/dream/nights/dream_s0_n1.kept.jsonl
 cd "$REPO"
-mkdir -p $O/results $O/adapters $O/nights $O/outputs $M
+mkdir -p $O/results $O/adapters $O/nights $O/outputs
 COMMIT=$(git rev-parse --short HEAD)
+# library versions decide numerics (answers.py also needs sympy's parse_latex(strict=)); log them with every job
+echo "commit $COMMIT $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
+$PY -c "from importlib.metadata import version as v; print(*(p + '=' + v(p) for p in ('vllm', 'torch', 'transformers', 'sympy', 'datasets', 'antlr4-python3-runtime')))"
 
 has() { $PY -c "import json,sys; sys.exit(0 if sys.argv[2] in json.load(open(sys.argv[1])) else 1)" "$O/results/$1.json" "$2" 2>/dev/null; }
 step() { echo "=== $(date -u +%H:%M:%S) $*"; }
@@ -50,31 +53,26 @@ print("RESULT " + line, flush=True)
 PYEOF
 }
 
-# eval_model <tag> <model> [sets]   default sets: dev,gsmdev (selection sets only)
+# eval_model <tag> <adapter.pt|""> [sets]: the adapter beside BASE_MODEL (default base); "" scores the base itself.
+#   default sets: dev,gsmdev (selection sets only)
 eval_model() {
-  local tag=$1 model=$2 sets=${3:-dev,gsmdev} todo="" s
+  local tag=$1 ad=$2 sets=${3:-dev,gsmdev} todo="" s
   for s in ${sets//,/ }; do has "$tag" "$s" || todo="$todo,$s"; done
-  [ -z "$todo" ] || $PY -m dreamlite.evaluate --model "$model" --tag "$tag" --sets "${todo#,}" --out $O
+  [ -z "$todo" ] || $PY -m dreamlite.evaluate --model "${BASE_MODEL:-$BASE}" ${ad:+--adapter "$ad"} --tag "$tag" --sets "${todo#,}" --out $O
 }
 
 # train_dev <tag> <pairs.jsonl> [train.py args...]
-#   env: BASE_MODEL (default base), SETS (default dev,gsmdev), KEEP_MERGED=1 keeps $M/<tag>, NOTE
+#   env: BASE_MODEL (default base), SETS (default dev,gsmdev), NOTE
 train_dev() {
   local tag=$1 pairs=$2; shift 2
-  local base=${BASE_MODEL:-$BASE} sets=${SETS:-dev,gsmdev} s
-  has "$tag" train || { step "train $tag"; $PY -m dreamlite.train --data "$pairs" --tag "$tag" --base "$base" --out $O "$@"; }
-  [ -d "$M/$tag" ] || $PY -m dreamlite.merge --adapter "$O/adapters/$tag.pt" --base "$base" --out "$M/$tag"
-  step "eval $tag $sets"; eval_model "$tag" "$M/$tag" "$sets"
-  result "$tag" "${NOTE:-}"
-  [ -n "${KEEP_MERGED:-}" ] || rm -rf "$M/$tag"
+  local sets=${SETS:-dev,gsmdev}
+  has "$tag" train || { step "train $tag"; $PY -m dreamlite.train --data "$pairs" --tag "$tag" --base "${BASE_MODEL:-$BASE}" --out $O "$@"; }
+  step "eval $tag $sets"; eval_adapter "$tag" "$O/adapters/$tag.pt" "$sets"
 }
 
-# eval_adapter <tag> <adapter.pt> [sets]: merge an existing adapter and score it (env BASE_MODEL, KEEP_MERGED, NOTE)
+# eval_adapter <tag> <adapter.pt> [sets]: score an existing adapter (env BASE_MODEL, NOTE)
 eval_adapter() {
-  local tag=$1 ad=$2 sets=${3:-dev,gsmdev} base=${BASE_MODEL:-$BASE}
-  [ -d "$M/$tag" ] || $PY -m dreamlite.merge --adapter "$ad" --base "$base" --out "$M/$tag"
-  eval_model "$tag" "$M/$tag" "$sets"; result "$tag" "${NOTE:-}"
-  [ -n "${KEEP_MERGED:-}" ] || rm -rf "$M/$tag"
+  eval_model "$1" "$2" "${3:-dev,gsmdev}"; result "$1" "${NOTE:-}"
 }
 
 # sweep <tag> <pairs.jsonl> <N|T> [train.py args...]: train N passes (or the fixed budget $T tokens when
@@ -94,9 +92,9 @@ sweep() {
   done
 }
 
-# filt <samples> <out> [refilter args]: refilter + curate --first_match (cut after the answer, drop dups)
+# filt <samples> <out> [refilter args]: refilter + curate (cut after the answer, drop dups and texts whose boxes disagree)
 filt() {
   local s=$1 out=$2; shift 2
   $PY -m dreamlite.refilter "$s" "${out%.jsonl}.raw.jsonl" "$@"
-  $PY -m dreamlite.curate "${out%.jsonl}.raw.jsonl" "$out" --first_match --per_problem 2
+  $PY -m dreamlite.curate "${out%.jsonl}.raw.jsonl" "$out" --per_problem 2
 }

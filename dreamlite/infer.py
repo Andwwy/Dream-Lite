@@ -1,6 +1,9 @@
 """Thin wrappers around vLLM offline generation, with throughput bookkeeping."""
+import atexit
 import json
 import os
+import shutil
+import tempfile
 import time
 from pathlib import Path
 
@@ -9,11 +12,27 @@ BASE = "Qwen/Qwen3-1.7B-Base"
 DTYPE = os.environ.get("DREAMLITE_DTYPE", "bfloat16")
 
 
-def load_llm(model, max_num_seqs=256):
+# vLLM allows ranks 1, 8, 16, 32, 64, 128, ...; 64 covers our rank-16 and rank-64 adapters.
+MAX_LORA_RANK = 64
+
+
+def load_llm(model, max_num_seqs=256, adapter=None):
+    """A vLLM engine for `model`; `adapter` (a lora.save_adapter file) is applied beside the base weights, as in training.
+
+    LoRA is enabled with or without an adapter, so untrained and trained models run through the same engine.
+    """
     from vllm import LLM
-    return LLM(model=model, dtype=DTYPE, max_model_len=4096, seed=0,
-               gpu_memory_utilization=float(os.environ.get("DREAMLITE_GPU_FRAC", "0.90")),
-               max_num_seqs=int(os.environ.get("DREAMLITE_MAX_SEQS", max_num_seqs)))
+    from vllm.lora.request import LoRARequest
+    llm = LLM(model=model, dtype=DTYPE, max_model_len=4096, seed=0, enable_lora=True, max_lora_rank=MAX_LORA_RANK,
+              gpu_memory_utilization=float(os.environ.get("DREAMLITE_GPU_FRAC", "0.90")),
+              max_num_seqs=int(os.environ.get("DREAMLITE_MAX_SEQS", max_num_seqs)))
+    llm.lora_request = None
+    if adapter:
+        from .lora import to_peft
+        path = to_peft(adapter, tempfile.mkdtemp(prefix="dreamlite_lora_"), model)
+        atexit.register(shutil.rmtree, path, True)       # a rank-64 adapter in float32 is about 290 MB
+        llm.lora_request = LoRARequest(Path(adapter).stem, 1, path)
+    return llm
 
 
 def _line_tqdm(*args, **kwargs):
@@ -37,7 +56,7 @@ def generate(llm, prompts, with_finish=False, **sampling):
     """
     from vllm import SamplingParams
     t = time.time()
-    outs = llm.generate(prompts, SamplingParams(**sampling), use_tqdm=_line_tqdm)
+    outs = llm.generate(prompts, SamplingParams(**sampling), use_tqdm=_line_tqdm, lora_request=llm.lora_request)
     dt = time.time() - t
     comps = [c for o in outs for c in o.outputs]
     n_out = sum(len(c.token_ids) for c in comps)

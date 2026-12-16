@@ -2,7 +2,11 @@
 
 The student writes its own solution from the evaluation prompt (the fixed 4-shot prefix + the
 problem), so it trains on exactly the text it will produce at test time. The teacher is the same
-model with the adapter switched off (the step-0 policy) and a reference solution in its prompt.
+model with the adapter switched off (the step-0 policy). It sees the student's prompt with one more
+worked example after the 4 fixed ones: the same problem with the reference solution, in exactly the
+examples' format ("Problem:\n...\n\nSolution:\n...\n\n"). Nothing else differs: no header, no
+instruction. In that format a blank line ends a solution, so blank lines inside the reference
+become single line breaks. The attempt keeps the model's own end-of-text token, so stopping is trained.
 The loss is the forward KL from teacher to student over the full vocabulary, at every token of the
 student's own solution, with each (token, vocabulary entry) term clipped at --clip, summed over the
 vocabulary and averaged over tokens. This follows the reference code
@@ -14,7 +18,7 @@ Two kinds of reference, the two OPSD cells of the 2x2 (reference: gold / vote x 
                                       --tag opsd_dream_s0 --seed 0
 
 The adapter goes to <out>/adapters/<tag>.pt (and <tag>.step<N>.pt every --save_every steps), in the
-same format as dreamlite.train, so dreamlite.merge and dreamlite.evaluate work unchanged.
+same format as dreamlite.train, so dreamlite.evaluate --adapter and dreamlite.quiz --adapter work unchanged.
 With --resume, every save also writes <tag>.state.pt (adapter, optimizer, RNG, data position), and a
 rerun with the same arguments continues from it, so a lost Colab runtime costs at most --save_every steps.
 A few full rollouts per step go to <out>/logs/<tag>.rollouts.jsonl.
@@ -25,6 +29,7 @@ import json
 import math
 import os
 import random
+import re
 import time
 from pathlib import Path
 
@@ -32,6 +37,7 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 from torch.utils.checkpoint import checkpoint
+from transformers import StopStringCriteria
 
 from . import data
 from .answers import equiv, extract_math, normalize
@@ -40,19 +46,17 @@ from .lora import add_lora, save_adapter
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
-# The teacher sees the reference, then starts the same "Problem/Solution" block the student
-# continues, so both score the student's tokens in the same format.
-TEACHER = ("Problem:\n{problem}\n\nReference solution:\n{ref}\n\n"
-           "Now write your own step-by-step solution to the same problem, ending with the final answer "
-           "in \\boxed{{}}.\n\n")
-
-
 def student_prompt(prefix, problem):
     return data.math_prompt(prefix, problem)
 
 
-def teacher_prompt(prefix, problem, ref):
-    return prefix + TEACHER.format(problem=problem, ref=ref) + data.math_prompt("", problem)
+def teacher_prompt(prefix, problem, ref, shown=None):
+    """The student's prompt with the reference as one more worked example, so the reference is the
+    only difference. In the examples a blank line always ends a solution; it must here too.
+    `shown` is the problem the reference solves when that is not `problem` (the "other" control):
+    the example must pair a solution with its own problem."""
+    ref = re.sub(r"\n\s*\n", "\n", ref.strip())
+    return student_prompt(prefix + data.math_prompt("", shown or problem) + ref + "\n\n", problem)
 
 
 @contextlib.contextmanager
@@ -75,9 +79,10 @@ def autocast():
 
 
 def load_refs(ref, seed):
-    """[{problem, ref}], one reference per problem."""
+    """[{problem, ref, shown}], one reference per problem; shown is the file's shown_problem (the problem
+    the reference solves, if not this one) or None."""
     if ref == "gold":
-        rows = [dict(problem=r["problem"], ref=r["solution"]) for r in data.math_train_dev()[0]]
+        rows = [dict(problem=r["problem"], ref=r["solution"], shown=None) for r in data.math_train_dev()[0]]
     else:
         rows, seen = [], set()
         for l in Path(ref).read_text().splitlines():
@@ -86,29 +91,40 @@ def load_refs(ref, seed):
             r = json.loads(l)
             if r["problem"] not in seen:          # dream files hold 2 majority solutions per problem
                 seen.add(r["problem"])
-                rows.append(dict(problem=r["problem"], ref=r["solution"]))
+                rows.append(dict(problem=r["problem"], ref=r["solution"], shown=r.get("shown_problem")))
     random.Random(seed).shuffle(rows)
     return rows
 
 
 def rollouts(model, tok, prompts, *, max_new, temperature, top_p, top_k, gen_batch):
-    """The student's own solutions, as token ids (the stop string kept, padding removed)."""
-    pad = tok.pad_token_id if tok.pad_token_id is not None else tok.eos_token_id
+    """The student's own solutions as token ids, and for each whether it ran out of tokens.
+
+    A finished row is filled with end-of-text tokens, so after dropping that fill a row ended in one
+    of three ways: a stop string (kept, nothing after it), the token limit, or the model's own
+    end-of-text, which is the first fill token and is kept: it is the model's decision to stop.
+    """
+    end = tok.eos_token_id
+    stop = StopStringCriteria(tok, data.MATH_STOP)  # the rule generate() stops by
     tok.padding_side = "left"
     model.eval()
-    out, hit_max = [], 0
+    out, hit_max = [], []
     for i in range(0, len(prompts), gen_batch):
         enc = tok(prompts[i:i + gen_batch], return_tensors="pt", padding=True).to(DEV)
         with torch.no_grad(), autocast():
             g = model.generate(**enc, do_sample=True, temperature=temperature, top_p=top_p, top_k=top_k,
                                max_new_tokens=max_new, stop_strings=data.MATH_STOP, tokenizer=tok,
-                               pad_token_id=pad, use_cache=True)
-        for row in g[:, enc["input_ids"].shape[1]:].tolist():
+                               pad_token_id=end, use_cache=True)
+        w = enc["input_ids"].shape[1]
+        for b, row in enumerate(g[:, w:].tolist()):
             n = len(row)
-            while n and row[n - 1] == pad:
+            while n and row[n - 1] == end:
                 n -= 1
-            hit_max += n == max_new
-            out.append(row[:n])
+            # generate() asks this only after a new token, so a match must end in one (the prompt
+            # itself ends in "\nSolution:\n")
+            stopped = n > 0 and bool(stop(g[b:b + 1, :w + n], None)[0])
+            hit = n == max_new and not stopped
+            out.append(row[:n] if stopped or hit else row[:n + 1])
+            hit_max.append(hit)
     return out, hit_max
 
 
@@ -190,7 +206,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
     scaler = torch.amp.GradScaler("cuda", enabled=DEV == "cuda" and DTYPE == "float16")
     order, pos, start = list(refs), 0, 0
     queue, history, t0, gen_s = [], [], time.time(), None
-    totals = dict(rollouts=0, tokens=0, hit_max=0, match=0, skipped_long=0, empty=0)
+    totals = dict(rollouts=0, tokens=0, hit_max=0, match=0, skipped_long=0)
     if resume:
         with torch.no_grad():
             for n, l in wrapped.items():
@@ -222,27 +238,24 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
                 pos += 1
             sp = [student_prompt(prefix, r["problem"]) for r in take]
             tg = time.time()
-            comps, hit = rollouts(model, tok, sp, max_new=max_new, temperature=temperature, top_p=top_p,
-                                  top_k=top_k, gen_batch=gen_batch)
+            comps, hits = rollouts(model, tok, sp, max_new=max_new, temperature=temperature, top_p=top_p,
+                                   top_k=top_k, gen_batch=gen_batch)
             gen_s = time.time() - tg
-            totals["hit_max"] += hit
+            totals["hit_max"] += sum(hits)
             samples = []
-            for r, p, c in zip(take, sp, comps):
+            for r, p, c, h in zip(take, sp, comps, hits):
                 totals["rollouts"] += 1
-                if not c:
-                    totals["empty"] += 1
-                    continue
                 s_ids = tok(p)["input_ids"]
-                t_ids = tok(teacher_prompt(prefix, r["problem"], r["ref"]))["input_ids"]
+                t_ids = tok(teacher_prompt(prefix, r["problem"], r["ref"], r.get("shown")))["input_ids"]
                 if len(t_ids) + len(c) > max_teacher_len:
                     totals["skipped_long"] += 1
                     continue
                 m = answer_match(tok, c, r["ref"])
                 totals["match"] += m
-                queue.append((s_ids, t_ids, c, m))
+                queue.append((s_ids, t_ids, c, m, h))
                 if on_rollouts and len(samples) < log_rollouts:
                     samples.append(dict(step=step + 1, problem=r["problem"], completion=tok.decode(c), len=len(c),
-                                        hit_max=len(c) >= max_new, match=m, ref=r["ref"]))
+                                        hit_max=h, match=m, ref=r["ref"], shown=r.get("shown")))
             if on_rollouts:
                 on_rollouts(samples)
             per = max(1, len(queue) // refresh)
@@ -253,10 +266,10 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
         model.train()
         for g in opt.param_groups:
             g["lr"] = lr * min(1.0, (step + 1) / max(1, warmup))
-        n_tok = sum(len(c) for _, _, c, _ in items)
+        n_tok = sum(len(c) for _, _, c, _, _ in items)
         loss_total = 0.0
         for i in range(0, len(items), micro_batch):
-            mb = [(s, t, c) for s, t, c, _ in items[i:i + micro_batch]]
+            mb = [(s, t, c) for s, t, c, _, _ in items[i:i + micro_batch]]
             loss = opsd_loss_sum(model, wrapped, mb, temperature=temperature, clip=clip, chunk=chunk) / n_tok
             scaler.scale(loss).backward()
             loss_total += loss.item()
@@ -266,11 +279,11 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
         scaler.update()
         opt.zero_grad(set_to_none=True)
         totals["tokens"] += n_tok
-        lens = [len(c) for _, _, c, _ in items]
+        lens = [len(c) for _, _, c, _, _ in items]
         rec = dict(step=step + 1, loss=round(loss_total, 5), grad_norm=round(gnorm, 4), examples=len(items),
                    mean_len=round(n_tok / len(items), 1), max_len=max(lens),
-                   hit_max=round(sum(n >= max_new for n in lens) / len(items), 3),
-                   match=round(sum(m for *_, m in items) / len(items), 3), seconds=round(time.time() - t0, 1))
+                   hit_max=round(sum(h for *_, h in items) / len(items), 3),
+                   match=round(sum(m for _, _, _, m, _ in items) / len(items), 3), seconds=round(time.time() - t0, 1))
         if not queue and gen_s is not None:
             rec["gen_seconds"] = round(gen_s, 1)
         history.append(rec)
@@ -281,7 +294,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
     return dict(method="opsd", steps=steps, examples=len(refs), rollouts=totals["rollouts"],
                 epochs_done=round(totals["rollouts"] / len(refs), 2), train_tokens=totals["tokens"],
                 hit_max_tokens=round(totals["hit_max"] / max(1, totals["rollouts"]), 3),
-                empty=totals["empty"], skipped_long=totals["skipped_long"],
+                skipped_long=totals["skipped_long"],
                 answer_match=round(totals["match"] / max(1, totals["rollouts"]), 3),
                 loss_first=round(sum(h["loss"] for h in history[:k]) / k, 5),
                 loss_last=round(sum(h["loss"] for h in history[-k:]) / k, 5),

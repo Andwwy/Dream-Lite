@@ -1,5 +1,7 @@
 # Pod report: dreaming on Qwen3-1.7B-Base, RTX 4090 (bf16), night of 7 Dec 2026
 
+> Commands and numbers below are as run on 2026-12-13, with the old scorer and merged adapters (commit f0efaf7 or earlier). Re-graded scores: results/overnight_pod/rescored.json; why: POD_LOG.md, "audit of the whole setup".
+
 Everything ran on an RTX 4090 in bf16 with vLLM 0.34.0 and greedy decoding. The evaluation prompt, answer
 extraction and equivalence check were not changed. Every comparison is paired against **b0_pod**, the base model
 rerun on this same stack. Per-run records are in `overnight/pod_results.jsonl` (87 runs), the timestamped notes

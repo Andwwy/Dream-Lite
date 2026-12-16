@@ -3,9 +3,9 @@
   python -m dreamlite.imagine --tag dream_s0_n1 --seed 0 --n 4000
 
 Each prompt shows 4 random train questions (never their answers) and the model writes a
-fifth. A problem is dropped if it ran into the token cap, is too short or too long, repeats
-a train problem or an earlier dreamed one, or shares a 13-word sequence with a MATH-500 or
-GSM8K test problem.
+fifth. A problem is dropped if it ran into the token cap, is too short or too long, is broken (see
+BROKEN), repeats a train problem or an earlier dreamed one, or shares a 13-word sequence with a MATH
+test (all 5,000), GSM8K test or quiz problem.
 """
 import argparse
 import json
@@ -18,7 +18,19 @@ from . import data
 from .infer import BASE, generate, load_llm, update_json
 
 HEADER = "Below are problems from a mathematics competition.\n\n"
-STOP = ["\n\nProblem:", "\nProblem:", "\n\nSolution", "\nSolution"]
+# "\nProblem:" also stops at "\n\nProblem:"; the short list leaves room for --stop_par within vLLM's 4 stop strings.
+STOP = ["\nProblem:", "\nSolution"]
+# Text the model sometimes writes after the problem, which then becomes part of the problem the solver sees.
+# Read by eye on nights/big.problems.jsonl: each pattern is chatter, never a sound problem.
+BROKEN = {
+    # its own answer, or a worked solution
+    "has_answer": re.compile(r"\\boxed|\\fbox|\bAnswer\s*:|\b[Tt]he (final )?answer is"),
+    # "Here are the solutions to the problems:": the solver then answers the 4 prompt examples too
+    "has_solution": re.compile(r"\b[Ss]olutions?\s*:|\b[Hh]ere (is|are) (the |some )?(solutions?|answers?)\b"),
+    # "Problem 2:", " Problem:" after a space (the stop string needs a newline), "Problems below", "These problems ..."
+    "several_problems": re.compile(r"\bProblems?\b|\b[Tt]hese (are )?(\w+ )?problems\b"
+                                   r"|\bthe problems\s*(provided|from|below|above|[:.?])|\bproblems (below|above|from)\b"),
+}
 
 
 def key(text):
@@ -29,6 +41,18 @@ def key(text):
 def ngrams(text, n=13):
     w = text.split()
     return {" ".join(w[i:i + n]) for i in range(len(w) - n + 1)}
+
+
+def broken(problem):
+    """The name of the first BROKEN pattern the problem matches, or None."""
+    return next((name for name, pat in BROKEN.items() if pat.search(problem)), None)
+
+
+def test_grams(dev):
+    """13-word sequences no dreamed problem may share: all of MATH test (MATH-500 is part of it, and the other
+    4,500 are the main score), GSM8K test, and the quiz (dev is used for selection)."""
+    texts = [r["problem"] for r in data.math_test() + dev] + [r["question"] for r in data.gsm8k("test")]
+    return set().union(*map(ngrams, texts))
 
 
 def main():
@@ -61,15 +85,9 @@ def main():
     texts, st = generate(llm, prompts, with_finish=True, temperature=1.0, top_p=0.95, max_tokens=a.max_tokens,
                          stop=STOP + (["\n\n"] if a.stop_par else []), seed=a.seed)
 
-    test_grams = set()
-    for r in data.math500():
-        test_grams |= ngrams(r["problem"])
-    for r in data.gsm8k("test"):
-        test_grams |= ngrams(r["question"])
-    for r in dev:                     # dev is used for selection: no dreamed problem may copy it
-        test_grams |= ngrams(r["problem"])
+    grams = test_grams(dev)
     seen = {key(r["problem"]) for r in train + dev}
-    drop = dict(empty_or_short=0, too_long_or_cut_off=0, duplicate=0, test_overlap=0)
+    drop = dict(empty_or_short=0, too_long_or_cut_off=0, **{name: 0 for name in BROKEN}, duplicate=0, test_overlap=0)
     problems, raw = [], []
     for ((text, finish),) in texts:
         p = text.strip()
@@ -78,9 +96,11 @@ def main():
             fate = "empty_or_short"
         elif len(p) > 1000 or finish == "length":
             fate = "too_long_or_cut_off"
+        elif broken(p):
+            fate = broken(p)
         elif key(p) in seen:
             fate = "duplicate"
-        elif ngrams(p) & test_grams:
+        elif ngrams(p) & grams:
             fate = "test_overlap"
         else:
             seen.add(key(p))

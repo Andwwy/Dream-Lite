@@ -1,11 +1,13 @@
-"""LoRA written from scratch: layer, training loop, adapter save, merge into base weights.
+"""LoRA written from scratch: layer, training loop, adapter save, PEFT export for vLLM.
 
 Used unchanged by B2 (gold solutions), B3 (self-labelled real questions) and dreaming
 (self-labelled invented questions), so the three differ only in their training data.
 """
+import json
 import math
 import random
 import time
+from pathlib import Path
 
 import torch
 import torch.nn as nn
@@ -145,15 +147,33 @@ def save_adapter(wrapped, path, rank, alpha):
                              for n, l in wrapped.items()}), path)
 
 
-def merge(base_name, adapter_path, out_dir):
-    """Write a plain model with W + (alpha / r) B A, loadable by vLLM."""
-    from transformers import AutoModelForCausalLM, AutoTokenizer
+def load_adapter(model, path):
+    """Wrap `model` and load a save_adapter file: the model as training ran it (use under autocast in DTYPE)."""
+    ad = torch.load(path)
+    wrapped = add_lora(model, ad["rank"], ad["alpha"])
+    with torch.no_grad():
+        for name, (A, B) in ad["weights"].items():
+            wrapped[name].A.copy_(A)
+            wrapped[name].B.copy_(B)
+    return wrapped
+
+
+def to_peft(adapter_path, out_dir, base):
+    """Write a save_adapter file as a PEFT adapter folder, which vLLM serves beside the unchanged base.
+
+    PEFT computes W x + (lora_alpha / r) lora_B lora_A x with lora_A = A (r x in) and lora_B = B (out x r),
+    which is LoRALinear. Weights stay float32; vLLM casts them to the model dtype, as autocast did in training.
+    """
+    from safetensors.torch import save_file
     ad = torch.load(adapter_path)
-    model = AutoModelForCausalLM.from_pretrained(base_name, dtype=torch.bfloat16)
-    mods = dict(model.named_modules())
-    scale = ad["alpha"] / ad["rank"]
-    for name, (A, B) in ad["weights"].items():
-        w = mods[name].weight
-        w.data = (w.data.float() + (B @ A) * scale).to(w.dtype)
-    model.save_pretrained(out_dir)
-    AutoTokenizer.from_pretrained(base_name).save_pretrained(out_dir)
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    save_file({f"base_model.model.{n}.lora_{k}.weight": t.contiguous()
+               for n, (A, B) in ad["weights"].items() for k, t in (("A", A), ("B", B))},
+              out / "adapter_model.safetensors")
+    (out / "adapter_config.json").write_text(json.dumps(dict(
+        peft_type="LORA", task_type="CAUSAL_LM", base_model_name_or_path=base, r=ad["rank"], lora_alpha=ad["alpha"],
+        target_modules=sorted({n.rsplit(".", 1)[1] for n in ad["weights"]}), lora_dropout=0.0, bias="none",
+        use_rslora=False, fan_in_fan_out=False), indent=2))
+    return str(out)
+

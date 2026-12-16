@@ -3,7 +3,7 @@ answer, paired with its own sampled solutions that did finish. Votes are ignored
 format-only control), so no agreement filter and no gold answers.
 
   python overnight/build_run_set.py results/overnight_pod/nights/big.greedy.jsonl results/overnight_pod/nights/big.run.raw.jsonl
-  python -m dreamlite.curate results/overnight_pod/nights/big.run.raw.jsonl results/overnight_pod/nights/big.run.jsonl --first_match --per_problem 2
+  python -m dreamlite.curate results/overnight_pod/nights/big.run.raw.jsonl results/overnight_pod/nights/big.run.jsonl --first_match --per_problem 2   (as run; --first_match is gone since the audit, curate now drops texts whose boxes disagree)
 """
 import json
 import random

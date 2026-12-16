@@ -5,7 +5,8 @@
                                        --questions runs/dream/nights/dream_s0_n1.problems.jsonl --subdir nights
 
 A question is kept when the largest group of equivalent answers has more than half of the
-votes but not all of them (5 to 7 of 8). Up to two solutions with the majority answer are kept
+votes but not all of them (5 to 7 of 8). An attempt that ran into the token limit never finished: it
+has no answer and no vote. Up to two solutions with the majority answer are kept
 per question. Gold answers are never used for filtering; they are only used afterwards to
 report how often the majority answer was right.
 """
@@ -18,6 +19,19 @@ from pathlib import Path
 from . import data
 from .answers import equiv, extract_math, normalize, vote
 from .infer import BASE, generate, load_llm, update_json
+
+
+def answer(text, finish):
+    """The final answer of an attempt; None if it hit the token limit, since then it never gave one."""
+    return None if finish == "length" else normalize(extract_math(text))
+
+
+def tally(problem, texts, finish):
+    """The saved record of one problem's k attempts: answers, finish reasons and the vote."""
+    answers = [answer(t, f) for t, f in zip(texts, finish)]
+    maj, idx = vote(answers)
+    return dict(problem=problem, majority=maj, agree=len(idx), majority_idx=idx, answers=answers,
+                texts=[t.strip() for t in texts], finish=list(finish))
 
 
 def main():
@@ -45,18 +59,17 @@ def main():
     has_gold = "answer" in rows[0]
     llm = load_llm(a.model)
     t0 = time.time()
-    texts, st = generate(llm, [data.math_prompt(prefix, r["problem"]) for r in rows], n=a.k,
-                         temperature=0.8, max_tokens=a.max_tokens, stop=data.MATH_STOP, seed=a.seed)
+    outs, st = generate(llm, [data.math_prompt(prefix, r["problem"]) for r in rows], n=a.k, with_finish=True,
+                        temperature=0.8, max_tokens=a.max_tokens, stop=data.MATH_STOP, seed=a.seed)
 
     t1 = time.time()
     lo, hi = a.k // 2 + 1, a.k - 1
     hist, right, kept, recs, samples = Counter(), defaultdict(int), [], [], []
-    for r, ts in zip(rows, texts):
-        answers = [normalize(extract_math(t)) for t in ts]
-        maj, idx = vote(answers)
+    for r, o in zip(rows, outs):
+        s = tally(r["problem"], *zip(*o))
+        maj, idx = s["majority"], s["majority_idx"]
         if a.save_samples:
-            samples.append(dict(problem=r["problem"], majority=maj, agree=len(idx), majority_idx=idx,
-                                answers=answers, texts=[t.strip() for t in ts]))
+            samples.append(s)
         ok = equiv(maj, normalize(r["answer"])) if has_gold else None
         hist[len(idx)] += 1
         right[len(idx)] += bool(ok)
@@ -64,7 +77,7 @@ def main():
         recs.append(dict(problem=r["problem"], majority=maj, agree=len(idx), kept=keep,
                          majority_correct=ok, level=r.get("level"), subject=r.get("type")))
         if keep:
-            kept += [dict(problem=r["problem"], solution=ts[i].strip()) for i in idx[:2]]
+            kept += [dict(problem=r["problem"], solution=s["texts"][i]) for i in idx[:2]]
     (out / f"{a.tag}.all.jsonl").write_text("\n".join(json.dumps(x) for x in recs) + "\n")
     (out / f"{a.tag}.kept.jsonl").write_text("\n".join(json.dumps(x) for x in kept) + "\n")
     if a.save_samples:

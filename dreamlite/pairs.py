@@ -36,7 +36,7 @@ def digits(a):
 
 def build(a):
     from .answers import equiv, extract_math, normalize
-    from .curate import trim
+    from .curate import answer_text
     rng = random.Random(0)
     rows = [json.loads(l) for l in Path(a.samples).read_text().splitlines() if l]
     n, seen, out = Counter(problems=len(rows)), set(), []
@@ -69,7 +69,7 @@ def build(a):
             idx = list(idx)
             rng.shuffle(idx)
             for i in idx:
-                t = trim(r["texts"][i], first_match=True)
+                t = answer_text(r["texts"][i])
                 if t and equiv(normalize(extract_math(t)), r["answers"][i]):
                     return t
         lo = min((len(g[1]) for g in groups), default=None)

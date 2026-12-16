@@ -11,7 +11,10 @@ from .answers import last_boxed
 
 SUBJECTS = ["algebra", "counting_and_probability", "geometry", "intermediate_algebra",
             "number_theory", "prealgebra", "precalculus"]
-MATH_STOP = ["\n\nProblem:", "\nProblem:"]
+# Every MATH solver stops here (vLLM allows at most 4 stop strings by default; evaluate adds one for minerva).
+# "\nSolution:": after some invented problems the model also re-solves the 4 prompt examples, and their last
+# box would become its answer. "\nProblem:" also covers "\n\nProblem:".
+MATH_STOP = ["\nProblem:", "\nSolution:"]
 GSM_STOP = ["\n\nQuestion:", "\nQuestion:"]
 
 

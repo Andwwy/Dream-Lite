@@ -22,27 +22,36 @@ def last_boxed(text):
 
 
 def extract_math(text):
-    """Final answer of a solution: the 'final answer is' line if present, else the last box."""
-    m = re.findall(r"[Tt]he final answer is(.*?)(?:\. I hope|\n|$)", text, flags=re.S)
-    if m and m[-1].strip():
-        return m[-1].strip().rstrip(".").strip()
-    return last_boxed(text)
+    """Final answer of a solution: the last box; the 'final answer is' line only when there is no box
+    (Minerva-style answers). A box inside that line ("is $\\boxed{6}$") is the box, not the line."""
+    box = last_boxed(text)
+    if box is not None:
+        return box
+    m = re.findall(r"[Tt]he final answer is:?\s*(.*?)(?:\. I hope|\n|$)", text, flags=re.S)
+    if not m:
+        return None
+    return m[-1].strip().rstrip(".").strip() or None
 
 
 def normalize(a):
     if a is None:
         return None
     a = a.strip().replace("\n", "")
+    for s in ("\\(", "\\)", "\\[", "\\]"):        # inline/display math wrappers
+        a = a.replace(s, "")
+    a = a.strip()
     if a.startswith("\\boxed"):
         a = last_boxed(a) or a
     for s in ("\\!", "\\,", "\\;", "\\ ", "\\left", "\\right", "^\\circ", "^{\\circ}", "\\$", "$",
               "\\%", "%", "\\displaystyle"):
         a = a.replace(s, "")
-    a = a.replace("dfrac", "frac").replace("tfrac", "frac").replace("\\dots", "\\ldots")
+    a = a.replace("{,}", ",").replace("dfrac", "frac").replace("tfrac", "frac").replace("\\dots", "\\ldots")
     # units and labels in \text{...}: drop them when there is other content, else keep the words
     no_text = re.sub(r"\\(text|mbox|textbf|mathrm)\{[^}]*\}", "", a)
     a = no_text if no_text.strip(" .,") else re.sub(r"\\(text|mbox|textbf|mathrm)\{([^}]*)\}", r"\2", a)
-    a = a.replace(" ", "").rstrip(".")
+    a = re.sub(r"[\^_]\{\}|\\frac\{\}\{\}", "", a)     # left by "12^{\text{th}}", "\frac{\text{m}}{\text{s}}"
+    # drop spaces, except between letters: "a\cdot b" must not become the command "\cdotb"
+    a = re.sub(r"(?<![a-zA-Z]) +| +(?![a-zA-Z])", "", a).rstrip(".")
     if len(a.split("=")[0]) <= 2 and "=" in a:      # "x=5" -> "5"
         a = a.split("=", 1)[1]
     a = re.sub(r"\\sqrt(\w)", r"\\sqrt{\1}", a)
@@ -51,6 +60,9 @@ def normalize(a):
     a = re.sub(r"\\frac\{([^{}]+)\}(\d)", r"\\frac{\1}{\2}", a)
     if re.fullmatch(r"-?\d{1,3}(,\d{3})+(\.\d+)?", a):   # 1,000 -> 1000
         a = a.replace(",", "")
+    m = re.fullmatch(r"(-?[0-9A-Z.]+)_\{?\d+\}?", a)       # base subscript: "506_{7}" -> "506"; the problem fixes the base
+    if m:
+        a = m.group(1)
     if re.fullmatch(r"-?\d+/\d+", a):                    # 1/2 -> \frac{1}{2}
         n, d = a.lstrip("-").split("/")
         a = ("-" if a.startswith("-") else "") + f"\\frac{{{n}}}{{{d}}}"
@@ -86,7 +98,7 @@ def _alarm(*_):
 def _parse(a):
     from sympy.parsing.latex import parse_latex
     try:
-        return parse_latex(a)
+        return parse_latex(a, strict=True)   # strict: fail unless the whole string parses; else "2,-3,3" is 2
     except _Timeout:
         raise
     except Exception:
@@ -112,7 +124,7 @@ def _sympy_equal(a, b):
 def equiv(a, b):
     """Are two normalised answers the same? String match, then tuples/lists element-wise,
     then a symbolic check with a 2 s limit."""
-    if a is None or b is None:
+    if not a or not b:       # None, or an empty item of a list such as "1,"
         return False
     if a == b:
         return True
