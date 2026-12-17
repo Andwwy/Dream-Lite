@@ -610,3 +610,75 @@ Reading, fixed before the run, MATH 4,500, greedy:
 - line only - `prompt_next`: how much of the prompt's effect training kept.
 - No answer and length are read with it: does the overshoot (23%, 883 characters) come from the reference or from the training?
 - The 325 problems were picked by the vote. This run does not show that unpicked dreams would do as well.
+
+Result (MATH 4,500, greedy; seeds 0, 1, 2):
+| | accuracy | against untrained (39.3) | no answer | median characters |
+|---|---|---|---|---|
+| line only | 43.3 (43.3, 41.6, 44.8) | +3.9 [+0.7, +7.1] | 10.2% | 413 |
+| untrained, line in the prompt | 43.9 | | 10.3% | 446 |
+
+By the reading fixed before the run:
+- line only - untrained excludes 0: the line can be trained in with no solution and no vote in the loss.
+- line only - job 150: -0.5 [-5.3, +4.4]. Not seen: no sign that the voted solution is needed.
+- line only - `prompt_next`: -0.7 [-3.9, +2.6]. Most of the prompt's effect is kept; how much exactly is open, since the seeds spread by 3 points.
+- The overshoot is gone (10% without an answer, not 23%): it came from the reference, not from the training.
+- Quiz, 3 tries: 37.1 against 33.3 untrained (+3.9 [+0.5, +7.2]) and 40.8 prompted.
+
+Seed 2 ran twice. The first try died while saving its model because the network volume (30 GB) was full; nothing of it was scored. The rerun used the
+same command and seed and saved to the pod's own disk. Its adapter was not kept.
+
+Decision (Andwwy, 2026-12-17): job 150 (voted solution and line) got the line by accident and is not a designed combination. It stays out of RESULTS.md and the
+paper. Next: the line only, no votes, on the 14,572 dreams, up to 3 dream cycles, on Google Cloud Run (`dreamlite/cycles.py`, `pod/gcp_job.sh`).
+
+## 2026-12-17 final run, Google Cloud: dream cycles of step-by-step training (written before any result)
+Asked for by Andwwy. Claim under test: the untrained model solves more when told to think step by step (39.3 -> 43.9, job 165). Can it learn to do
+that untold, by practising on problems it dreamed up, with no correct answers and no votes?
+- Cycle 1: the 14,572 problems already dreamed (4 of 14,576 dropped for overlap with the test). Later cycles: the model so far dreams new ones.
+- Training: OPSD, line only, recipe of job 180. The teacher is the model the cycle started from, with the line; the student never sees the line.
+- Quiz every 8 steps (256 problems): 500 held-out MATH-train problems, 3 tries averaged. A cycle stops after 1,000 problems without a better quiz, or at
+  6,400. Its best model is kept if it beats the best quiz so far; otherwise the cycle is dropped and the next one starts from the same model
+  with new dreams. Up to 3 cycles. Seeds 0-5 (0-2 in us-central1, 3-5 in europe-west4). Hard stop 18:30 EST.
+Reading, fixed before the run (MATH 4,500, greedy, `interval()` across seeds and problems):
+- Main: cycle 1's chosen model - untrained. Excludes 0 and positive -> step-by-step reasoning can be trained in by dreaming alone.
+- Cycle 2's chosen model - cycle 1's, paired by seed. Excludes 0 and positive -> a second cycle adds something. Not seen -> we say so; with 6 seeds a gain
+  under about 1.5-2 points can be missed. A cycle being "kept" is not evidence: the best of many noisy quizzes beats the old best by luck 35-57% of the time.
+- Either one against the untrained model told to think step by step (43.9): shows whether training passes what the prompt gives.
+- If cycle 2 does help, this run cannot say whether the new dreams and teacher did it or just more training.
+- MATH test is scored at every quiz but chooses nothing. Wording: "checkpoint chosen by the best quiz on 500 held-out MATH-train problems".
+- A seed cut off by the hard stop counts with the model it had chosen by then, and is named in the table.
+Trial 1 (13:44, 1 GPU) reproduced the untrained scores (quiz 33.3, prompted 41.0) and found two faults, both fixed before the run: the training's memory changed
+while the quiz was measuring free memory, which stopped the quiz (now each has a fixed part of the card); and Hugging Face refused a request (now
+everything is downloaded once). Trial 2 (14:07) found that 8 answers per backward pass need over 38 GB; now 4 (job 180 used 2, 14 GB). Same loss either way.
+Trial 3 (14:14) passed end to end: training beside a whole quiz, dreaming with the trained model (115 written, 99 usable), training on from that model.
+Full run started 14:23 (seeds 0-2, us-central1, gpu-test-vk745) and 14:36 (seeds 3-5, europe-west4, dream-eu-kqg6m); seeds 0-2 were started once trial 3 had
+trained beside a quiz, before its cycle-2 steps were checked. Read with `overnight/cycles_stats.py`, written before any quiz result of these runs.
+16:25, read from the logs while running (not the final table). Cycle 1 levelled off at quiz 39-40. Cycle 2 went to quiz 47-52 within 256 problems in all 5 seeds that had
+a score. The jump looked too large, so it was checked: MATH 5,000 agrees (seed 2: 38.9 untrained, 45.1 cycle 1, 55.7 cycle 2 at 768 problems; seed 5: 57.3 at 256), answers
+without a result are unchanged (576 -> 535), no correct answers enter the training, and dreams sharing 13 words with a test or quiz problem are dropped. Answers get longer
+(mean tokens 223 -> 302 -> 457). The cycle-1 models told to think step by step already score 52.2-55.5 on MATH 5,000 (untrained with the line: 43.8), so cycle 2 had
+a much stronger teacher. Still to do: read the answers themselves once the files are here. Quiz tries share one random seed across problems, so single tries move by several points.
+17:20, from the logs. Cycle 2 levelled off at quiz 47-50 and was kept in the 3 seeds that have ended it (1, 2, 5). Told to think step by step, the cycle-2 models score
+lower on MATH 5,000 than without the line (seed 5: 48.1 against 57.3; seed 2: 52.8 against 55.7; seed 1: 48.3), so cycle 3 starts with a teacher that is no better than
+its student. Expectation written before cycle 3 has a score: it will not beat cycle 2 and will be dropped.
+18:40, from the logs after both executions ended (all 6 seeds `=== RUN OK`; the last line at 18:18, since `cycles.py` stops 15 minutes before the hard stop).
+Cycle 2 was kept in all 6 seeds. Chosen model, quiz / MATH 5,000 (greedy): s0 c2_k56 48.67 / 53.18; s1 c2_k16 48.13 / 54.18; s2 c2_k24 50.4 / 55.74;
+s3 c2_k48 49.4 / 55.02; s4 c2_k24 49.4 / 55.88; s5 c2_k8 52.0 / 57.28. Mean MATH 55.2 (untrained 38.9, untrained with the line 43.8, cycle 1 about 45).
+Cycle 3 ran in 5 seeds (seed 0 ended cycle 2 at 18:11 and never started it). By the rule it was kept in 3: s1 c3_k8 quiz 48.87 (from 48.13), s2 c3_k40 50.93
+(from 50.4), s5 c3_k24 52.4 (from 52.0); seeds 3 and 4 were cut off by the stop with nothing better. The expectation written at 17:20 ("dropped") was wrong by the rule.
+But the quiz gains are 0.4-0.7 points, the size the pre-run note says a best-of-many quiz wins by luck, and the measures that choose nothing fell:
+MATH 5,000 s1 54.18 -> 48.9, s2 55.74 -> 52.6, s5 57.28 -> 49.96; greedy quiz 60.8 -> 54.0, 62.0 -> 57.0, 64.8 -> 58.6. So cycle 3 made the models worse on
+the test while the sampled quiz stayed level. Why the sampled quiz and the greedy scores part ways in cycle 3 is not known yet; to check in the answers (length, cut-off answers).
+Packing for the copy to the Mac: gpu-test-6b9fn (18:36), 1 task, writes `dl_results.tgz` (results, logs, dreams, outputs of the chosen models) and `dl_models.tar`
+(15 chosen adapters) to the bucket.
+19:00, final table (`cycles_stats.py --dir results/gcp`, MATH 4,500, 6 seeds). Untrained 39.2; with the line 43.8 (+4.6 [+3.3, +5.8]); after cycle 1 45.3
+(+6.1 [+4.9, +7.2]; against the line in the prompt +1.5 [+0.5, +2.5]); after cycle 2 55.2 (+16.0 [+14.2, +17.7]); cycle 2 - cycle 1 paired +9.9 [+8.4, +11.4],
+per seed 8.1, 8.6, 10.7, 10.3, 10.6, 11.2; cycle 3 - cycle 2 over the 5 seeds that began it -3.1 [-7.1, +0.9], per seed -5.5, -2.6, 0, 0, -7.3.
+Both readings fixed before the run came out "seen": cycle 1 against untrained, and cycle 2 against cycle 1.
+Each model against the teacher it learned from: cycle 1 +1.5 [+0.5, +2.5]; cycle 2 against the cycle-1 model with the line (54.5) +0.7 [-0.2, +1.6]; cycle 3 (3 seeds)
+against the cycle-2 model with the line (49.9) +0.6 [-1.3, +2.5]. The line adds +9.2 [+7.6, +10.8] to the cycle-1 model and takes 5.7 [-7.9, -3.4] from the cycle-2 model.
+Answers read (seed 5): cycle-2 answers are complete worked solutions in sentences, about twice as long; 1,179 problems went wrong -> right and 262 right -> wrong
+against untrained; gains at every level. No sign of a scoring fault: one boxed answer per output in 4,400+ of 5,000, no run-on into further problems (8 outputs contain
+"Problem:"). In cycle 3 some outputs list the steps to take and stop without solving (seed 5: 172 ended without a boxed answer, 17 in cycle 2), but most of
+the loss is wrong answers (483 of the 700 problems lost). 10% of outputs hit the 1,024-token limit after cycle 2 (8% untrained).
+Copied to the Mac: results, logs, dreams and the outputs of the chosen models in `results/gcp/` (262 MB); the 15 chosen adapters (279 MB each) in
+`~/dream-lite-models/adapters/`, outside the repo. The bucket still holds everything (43 GB of adapters). Cost of the whole Google run: to be read from billing.

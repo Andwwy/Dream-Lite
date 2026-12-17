@@ -1,0 +1,45 @@
+{
+  "quiz": {
+    "accuracy": 50.93,
+    "tries": 3,
+    "n": 500,
+    "by_try": [
+      49.8,
+      50.2,
+      52.8
+    ],
+    "no_answer": 7.73,
+    "seconds": 120.3,
+    "sequences": 1500,
+    "output_tokens": 692025,
+    "output_tokens_per_s": 5754,
+    "mean_output_tokens": 461.4,
+    "hit_max_tokens": 0.075
+  },
+  "quiz_greedy": {
+    "accuracy": 57.0,
+    "tries": 1,
+    "n": 500,
+    "by_try": [
+      57.0
+    ],
+    "no_answer": 12.4,
+    "seconds": 39.9,
+    "sequences": 500,
+    "output_tokens": 240335,
+    "output_tokens_per_s": 6021,
+    "mean_output_tokens": 480.7,
+    "hit_max_tokens": 0.118
+  },
+  "mathtest": {
+    "accuracy": 52.6,
+    "n": 5000,
+    "no_answer": 599,
+    "seconds": 410.5,
+    "sequences": 5000,
+    "output_tokens": 2324705,
+    "output_tokens_per_s": 5662,
+    "mean_output_tokens": 464.9,
+    "hit_max_tokens": 0.109
+  }
+}

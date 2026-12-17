@@ -4,7 +4,8 @@ One page with every result that counts. How each run was set up, and the rule fi
 
 **The question.** Can Qwen3-1.7B-Base get better at math from problems it invents and checks itself, with no correct answers given in training?
 
-**Short answer.** Yes, by 1.6 to 4.4 points. But none of it is above what a better prompt gives the untrained model for free.
+**Short answer.** Yes. Two dream cycles of learning to write step by step without being told to take it from 39.2 to 55.2 (+16.0 [+14.2, +17.7], 6 runs),
+11 points above what the step-by-step prompt gives the untrained model (43.8). A third cycle made it worse. Learning from voted winners and losers gives +1.6.
 
 ## How to read the numbers
 
@@ -25,34 +26,61 @@ One page with every result that counts. How each run was set up, and the rule fi
 | 2 | Winner/loser pairs, 10 passes over 2,771 pairs | **40.9** | **+1.6 [+0.5, +2.7]** | 6% |
 | 3 | The winners alone, same length | 38.5 | -0.9 [-2.1, +0.4] | 4% |
 | | **C. Copy a copy of itself that sees more in its prompt (OPSD), 325 problems** | | | |
-| 4 | Copy sees the voted solution and the step-by-step line | **43.7** | **+4.4 [+1.9, +6.9]** | 23% |
 | 5 | Copy sees the voted solution only | 39.7 | +0.4 [-0.5, +1.3] | 13% |
 | 6 | Copy sees an outvoted solution only | 39.0 | -0.3 [-1.3, +0.6] | 14% |
 | 7 | Copy sees voted (2/3) or outvoted (1/3) solutions | 39.6 | +0.2 [-0.8, +1.3] | |
 | 8 | Copy sees a solution to a different problem | 40.4 | +1.0 [+0.1, +2.0] | 11% |
-| 9 | Copy sees the step-by-step line only, no solution | not run yet | | |
+| 4 | Copy sees the step-by-step line only, no solution, no votes | **43.3** | **+3.9 [+0.7, +7.1]** | 10% |
 
-Every trained model is tested WITHOUT the step-by-step line.
+| | **D. Dream cycles of step-by-step training, no votes, all dreams (Google Cloud, 6 runs)** | | | |
+| 9 | Untrained, scored again on Google | 39.2 | | 11% |
+| 10 | Untrained with the line, scored again | 43.8 | +4.6 [+3.3, +5.8] | 11% |
+| 11 | After cycle 1: copy = untrained model with the line; 14,572 dreams | **45.3** | **+6.1 [+4.9, +7.2]** | 11% |
+| 12 | After cycle 2: copy = cycle-1 model with the line; new dreams by the cycle-1 model | **55.2** | **+16.0 [+14.2, +17.7]** | 11% |
+| 13 | After cycle 3 (5 runs; trained to a kept model in 3) | 52.5 | +13.3 [+9.5, +17.1] | 12% |
+
+Every trained model is tested WITHOUT the step-by-step line. In D the model of each cycle is the checkpoint with the best quiz (500 held-out
+MATH-train problems, 3 sampled tries); the quiz's correct answers choose the checkpoint and never train.
 
 ## What they mean
 
-1. **The step-by-step line is the strongest thing we found** (rows 1 and 4). Training moved its effect into the model: row 4, not prompted,
-   scores about the same as row 1, prompted (-0.2 [-2.7, +2.3]). Without the line the same training gains nothing we can see (row 5).
-2. **The voted solution has not been shown to matter in C** (row 5 against 6: +0.7 [-0.0, +1.5]). Row 9 tests whether it is needed at all.
+1. **The step-by-step line is the strongest thing we found** (rows 1 and 4). Ten training steps on 320 problems moved most of its effect into
+   the model: row 4, not prompted, scores 0.7 below row 1, prompted ([-3.9, +2.6]). The three runs spread widely (43.3, 41.6, 44.8).
+2. **It needs no votes.** The copy in row 4 never sees a solution. Copying a voted solution without the line gains nothing we can see
+   (row 5), and row 4 beats row 5 by 3.5 [+0.7, +6.4] on the same problems. (The 320 problems had been picked by vote. The next run uses all 14,572.)
 3. **In B the losers matter.** Pairs beat winners alone by 2.5 [+1.3, +3.7], in all three runs.
 4. **B's gain is finishing, not better solving.** Pairs gain 15 points on the 658 problems the untrained model leaves without an answer,
    and nothing we can see on the 3,842 it answers (-0.8 [-2.0, +0.5]). The step-by-step prompt gains on both.
-5. **C overshoots.** Row 4 writes answers twice as long as row 1 and leaves twice as many without a final answer.
+5. Row 4 against row 2 (step by step against voting): +2.3 [-0.8, +5.5], not established.
+
+### D, the dream cycles (rows 9-13)
+
+6. **Each cycle moves what the line gives the teacher into the model that is not told.** Cycle 1: model 45.3, its teacher (untrained with the
+   line) 43.8, +1.5 [+0.5, +2.5]. Cycle 2: model 55.2, its teacher (cycle-1 model with the line) 54.5, +0.7 [-0.2, +1.6].
+7. **The second cycle is where the gain is: +9.9 [+8.4, +11.4] over cycle 1, in all 6 runs** (+8.1 to +11.2). The reason is its teacher: the
+   cycle-1 model told to think step by step scores 54.5, 9.2 above itself untold [+7.6, +10.8]. Training had made the line worth twice as much.
+8. **More of cycle 1 would not have done it.** Cycle 1 stayed at 44-45 from 512 to 2,560 problems; cycle 2 was at 53.5 after its first 256.
+   What we cannot separate is the new teacher from the new dreams.
+9. **The third cycle hurts, and the same reading says why.** Told to think step by step, the cycle-2 models score 49.5, 5.7 BELOW themselves
+   untold [-7.9, -3.4]. The 3 runs that trained on that teacher land on it: 50.5 against its 49.9, and 5.1 below their cycle-2 model
+   [-10.2, -0.0]. Over all 5 runs that began cycle 3: -3.1 [-7.1, +0.9]. The loop ends when the line stops helping the teacher.
+10. **The quiz did not catch this.** It kept cycle 3 in 3 runs on gains of 0.4-0.7 quiz points while MATH fell 2.6-7.3. The rule "keep if the
+    quiz is better" has no margin, and the best of many noisy quizzes wins by luck. The model to report is the one after cycle 2.
+11. **What changed in the answers.** They are longer (median 300 characters untrained, 486 after cycle 1, 1,062 after cycle 2) and read as worked
+    solutions in full sentences. The share without a final answer is unchanged (11%), but 10% are now cut off by the 1,024-token limit (8% before),
+    so the limit holds the score down. Gains at every difficulty level (level 1: 75 -> 90; level 5: 15 -> 29; seed 5, all 5,000).
 
 ## What not to claim
 
-- Not "better than prompting". The line in the prompt does as well as our best training, and the untrained model scores 41.5 with the
-  standard Minerva examples instead of ours
+- "Better than prompting" holds only for D after cycle 2 (+11.4 [+9.7, +13.1] over the line in the prompt). For A-C it does not: the line in the
+  prompt does as well as that training, and the untrained model scores 41.5 with the standard Minerva examples instead of ours
   (an earlier session, where our own examples gave 38.9), above row 2.
+- Not "no labels anywhere" for D: 500 labelled problems choose the checkpoint and stop each cycle. Not "3 cycles help": the third hurt.
+- Not "the model reasons better" as a proven mechanism: we see longer worked solutions and more right answers; one prompt format, one model, one benchmark.
 - Not "majority vote makes C work". The vote chose the 325 problems, but its answer made no difference we can see.
 - Not "longer training fixed the pairs". Learning rate, votes and passes changed together since the 1-pass run (38.8, no gain).
 - Not "distilling a prompt is new". It is known work and has to be cited.
-- The quiz (500 problems) agrees only in part: with 3 sampled tries rows 2 and 4 gain 10 and 7 points; with one most-likely answer row 2 gains nothing.
+- The quiz (500 problems) agrees only in part: with 3 sampled tries rows 2 and 4 gain 10 and 4 points; with one most-likely answer row 2 gains nothing.
 
 ## Earlier method (winners only, 100k tokens, 8 runs)
 
@@ -69,8 +97,8 @@ the audit), so it does not belong in the table above. See "audit of the whole se
 | Rounds of dreaming | 1 | ScPO 2, IRPO 4 |
 
 - B is at the paper's scale for one round.
-- C is much shorter, but row 4's loss has stopped falling by about step 7 of 10 (0.064 to about 0.019) and its score already matches the copy it learns from
-  (row 1). More of the same data has little left to teach.
+- C is much shorter. Row 4's loss is still falling at step 10 (0.015 to 0.006) and its runs differ by up to 3 points, so it may not have finished learning.
+  The next run trains it on up to 6,400 problems.
 - What we have not done is a second round: dream again with the trained model, vote, train. ScPO went from 17.4 to 19.7 on MATH that way.
 
 ## Where things are
@@ -80,9 +108,12 @@ the audit), so it does not belong in the table above. See "audit of the whole se
 | 0 | `done/140_opsd2.sh` | `c2_base*.json` |
 | 1 | `done/165_prompt_only.sh` | `prompt_next.json` (`prompt_same.json`: the line as the copy read it, 43.4) |
 | 2, 3 | `done/170_pairs_10pass.sh` | `p10_pair_s*_b.json`, `p10_win_s*_b.json` |
-| 4 | `done/150_opsd2_line.sh` | `opsd2_votedline_s*.json` |
+| 4 | `180_opsd2_lineonly.sh` | `opsd2_lineonly_s*.json` |
 | 5, 6, 8 | `done/140_opsd2.sh` | `opsd2_voted_s*.json`, `opsd2_outvoted_s*.json`, `opsd2_other_s*.json` |
 | 7 | `done/160_opsd2_mix.sh` | `opsd2_mix_s*.json` |
+| 9-13 | `pod/gcp_job.sh` runs `dreamlite/cycles.py` | `results/gcp/results/cot_s*.cycles.json`; table by `overnight/cycles_stats.py --dir results/gcp` |
+
+The table script also needs `results/gcp/outputs/` (every answer of the chosen models, 238 MB). That folder is not in git; it is on Andwwy's Mac.
 
 Ranges: `overnight/consolidate_stats.py`. Training data: `results/overnight_pod/nights/` (`pairs2.*`, `teach6.*`).
 The JSON files score all 5,000 problems, so they differ from the table by a few tenths.

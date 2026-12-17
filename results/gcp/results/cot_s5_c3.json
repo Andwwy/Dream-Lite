@@ -1,0 +1,27 @@
+{
+  "imagine": {
+    "prompts": 11520,
+    "stop_par": true,
+    "valid": 9300,
+    "used": 6400,
+    "dropped": {
+      "empty_or_short": 11,
+      "too_long_or_cut_off": 144,
+      "has_answer": 45,
+      "has_solution": 112,
+      "several_problems": 907,
+      "duplicate": 943,
+      "test_overlap": 58
+    },
+    "seed": 503,
+    "model": "Qwen/Qwen3-1.7B-Base",
+    "adapter": "/bucket/runs/adapters/cot_s5_c2.step8.pt",
+    "total_seconds": 102.8,
+    "seconds": 99.0,
+    "sequences": 11520,
+    "output_tokens": 746906,
+    "output_tokens_per_s": 7543,
+    "mean_output_tokens": 64.8,
+    "hit_max_tokens": 0.012
+  }
+}

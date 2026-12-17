@@ -1,0 +1,264 @@
+[
+  {
+    "cycle": 0,
+    "problems": 0,
+    "tag": "cycles_base",
+    "adapter": null,
+    "quiz": 33.33,
+    "quiz_greedy": 45.4,
+    "mathtest": 38.94
+  },
+  {
+    "cycle": 1,
+    "step": 8,
+    "problems": 256,
+    "better": true,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k8",
+    "quiz": 37.0,
+    "quiz_greedy": 46.0,
+    "mathtest": 42.0
+  },
+  {
+    "cycle": 1,
+    "step": 16,
+    "problems": 512,
+    "better": true,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k16",
+    "quiz": 41.0,
+    "quiz_greedy": 50.0,
+    "mathtest": 45.06
+  },
+  {
+    "cycle": 1,
+    "step": 24,
+    "problems": 768,
+    "better": false,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k16",
+    "quiz": 38.07,
+    "quiz_greedy": 48.0,
+    "mathtest": 43.52
+  },
+  {
+    "cycle": 1,
+    "step": 32,
+    "problems": 1024,
+    "better": false,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k16",
+    "quiz": 38.87,
+    "quiz_greedy": 49.0,
+    "mathtest": 44.64
+  },
+  {
+    "cycle": 1,
+    "step": 40,
+    "problems": 1280,
+    "better": false,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k16",
+    "quiz": 38.73,
+    "quiz_greedy": 47.8,
+    "mathtest": 43.68
+  },
+  {
+    "cycle": 1,
+    "step": 48,
+    "problems": 1536,
+    "better": false,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k16",
+    "quiz": 40.13,
+    "quiz_greedy": 47.6,
+    "mathtest": 44.52
+  },
+  {
+    "cycle": 1,
+    "ended": "no better quiz in 1000 problems",
+    "kept": true,
+    "started_from": "cycles_base",
+    "best": "cot_s2_c1_k16",
+    "quiz": 41.0,
+    "quiz_greedy": 50.0,
+    "mathtest": 45.06
+  },
+  {
+    "cycle": 1,
+    "with_line": "cot_s2_c1_k16",
+    "quiz": 51.2,
+    "quiz_greedy": 62.8,
+    "mathtest": 55.18
+  },
+  {
+    "cycle": 2,
+    "step": 8,
+    "problems": 256,
+    "better": true,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k8",
+    "quiz": 50.13,
+    "quiz_greedy": 64.2,
+    "mathtest": 55.74
+  },
+  {
+    "cycle": 2,
+    "step": 16,
+    "problems": 512,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k8",
+    "quiz": 49.8,
+    "quiz_greedy": 62.4,
+    "mathtest": 55.52
+  },
+  {
+    "cycle": 2,
+    "step": 24,
+    "problems": 768,
+    "better": true,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k24",
+    "quiz": 50.4,
+    "quiz_greedy": 62.0,
+    "mathtest": 55.74
+  },
+  {
+    "cycle": 2,
+    "step": 32,
+    "problems": 1024,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k24",
+    "quiz": 48.07,
+    "quiz_greedy": 64.0,
+    "mathtest": 54.64
+  },
+  {
+    "cycle": 2,
+    "step": 40,
+    "problems": 1280,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k24",
+    "quiz": 47.87,
+    "quiz_greedy": 63.0,
+    "mathtest": 55.74
+  },
+  {
+    "cycle": 2,
+    "step": 48,
+    "problems": 1536,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k24",
+    "quiz": 48.87,
+    "quiz_greedy": 62.8,
+    "mathtest": 55.96
+  },
+  {
+    "cycle": 2,
+    "step": 56,
+    "problems": 1792,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k24",
+    "quiz": 50.0,
+    "quiz_greedy": 63.2,
+    "mathtest": 55.48
+  },
+  {
+    "cycle": 2,
+    "ended": "no better quiz in 1000 problems",
+    "kept": true,
+    "started_from": "cot_s2_c1_k16",
+    "best": "cot_s2_c2_k24",
+    "quiz": 50.4,
+    "quiz_greedy": 62.0,
+    "mathtest": 55.74
+  },
+  {
+    "cycle": 2,
+    "with_line": "cot_s2_c2_k24",
+    "quiz": 50.47,
+    "quiz_greedy": 57.8,
+    "mathtest": 52.84
+  },
+  {
+    "cycle": 3,
+    "step": 8,
+    "problems": 256,
+    "better": true,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k8",
+    "quiz": 50.6,
+    "quiz_greedy": 56.8,
+    "mathtest": 52.76
+  },
+  {
+    "cycle": 3,
+    "step": 16,
+    "problems": 512,
+    "better": false,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k8",
+    "quiz": 48.47,
+    "quiz_greedy": 57.2,
+    "mathtest": 52.16
+  },
+  {
+    "cycle": 3,
+    "step": 24,
+    "problems": 768,
+    "better": false,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k8",
+    "quiz": 48.4,
+    "quiz_greedy": 56.6,
+    "mathtest": 52.34
+  },
+  {
+    "cycle": 3,
+    "step": 32,
+    "problems": 1024,
+    "better": false,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k8",
+    "quiz": 48.13,
+    "quiz_greedy": 58.2,
+    "mathtest": 51.52
+  },
+  {
+    "cycle": 3,
+    "step": 40,
+    "problems": 1280,
+    "better": true,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k40",
+    "quiz": 50.93,
+    "quiz_greedy": 57.0,
+    "mathtest": 52.6
+  },
+  {
+    "cycle": 3,
+    "step": 48,
+    "problems": 1536,
+    "better": false,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k40",
+    "quiz": 48.2,
+    "quiz_greedy": 57.0,
+    "mathtest": 51.6
+  },
+  {
+    "cycle": 3,
+    "ended": "deadline",
+    "kept": true,
+    "started_from": "cot_s2_c2_k24",
+    "best": "cot_s2_c3_k40",
+    "quiz": 50.93,
+    "quiz_greedy": 57.0,
+    "mathtest": 52.6
+  }
+]
