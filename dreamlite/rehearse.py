@@ -40,6 +40,7 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--k", type=int, default=8)
     ap.add_argument("--model", default=BASE)
+    ap.add_argument("--adapter", help="lora.save_adapter file beside --model: a later round is solved by the model so far")
     ap.add_argument("--style", default="boxed", choices=["boxed", "minerva"])
     ap.add_argument("--questions", help="jsonl of {problem}; default: the 7,000 MATH train questions")
     ap.add_argument("--subdir", default="b3")
@@ -57,7 +58,7 @@ def main():
     rows = [json.loads(l) for l in Path(a.questions).read_text().splitlines() if l] if a.questions else train
     rows = rows[:a.limit] if a.limit else rows
     has_gold = "answer" in rows[0]
-    llm = load_llm(a.model)
+    llm = load_llm(a.model, adapter=a.adapter)
     t0 = time.time()
     outs, st = generate(llm, [data.math_prompt(prefix, r["problem"]) for r in rows], n=a.k, with_finish=True,
                         temperature=0.8, max_tokens=a.max_tokens, stop=data.MATH_STOP, seed=a.seed)
@@ -90,7 +91,7 @@ def main():
                    by_agreement={str(c): dict(n=hist[c], majority_correct=right[c] if has_gold else None)
                                  for c in range(a.k + 1)},
                    filter_seconds=round(time.time() - t1, 1), total_seconds=round(time.time() - t0, 1),
-                   seed=a.seed, k=a.k, **st)
+                   seed=a.seed, k=a.k, adapter=a.adapter, **st)
     update_json(Path(a.out) / "results" / f"{a.tag}.json", rehearse=summary)
     print(f"[{a.tag}] rehearse: {json.dumps(summary)}", flush=True)
 

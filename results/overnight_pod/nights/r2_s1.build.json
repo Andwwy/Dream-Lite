@@ -1,0 +1,1 @@
+{"problems": 14032, "skipped_unanimous": 2752, "skipped_no_clear_winner": 5346, "skipped_no_finished_loser": 485, "skipped_tie": 123, "pairs": 5326, "held": 300, "train": 5026, "median_chars_winner": 258, "median_chars_loser": 268, "by_votes": {"4v1": 1549, "4v2": 112, "4v3": 43, "5v1": 1092, "5v2": 58, "5v3": 231, "6v1": 795, "6v2": 371, "7v1": 1075}}

@@ -1,0 +1,84 @@
+{
+  "imagine": {
+    "prompts": 28800,
+    "stop_par": false,
+    "valid": 15710,
+    "used": 15710,
+    "dropped": {
+      "empty_or_short": 5,
+      "too_long_or_cut_off": 9529,
+      "has_answer": 614,
+      "has_solution": 30,
+      "several_problems": 114,
+      "duplicate": 2598,
+      "test_overlap": 200
+    },
+    "seed": 200,
+    "model": "Qwen/Qwen3-1.7B-Base",
+    "adapter": "/workspace/runs/overnight/adapters/p10_pair_s0_b.pt",
+    "total_seconds": 756.1,
+    "seconds": 754.9,
+    "sequences": 28800,
+    "output_tokens": 4040109,
+    "output_tokens_per_s": 5352,
+    "mean_output_tokens": 140.3,
+    "hit_max_tokens": 0.33
+  },
+  "rehearse": {
+    "questions": 15710,
+    "kept_questions": 4636,
+    "kept_pairs": 9272,
+    "unanimous": 2867,
+    "no_majority": 8207,
+    "kept_label_accuracy": null,
+    "by_agreement": {
+      "0": {
+        "n": 21,
+        "majority_correct": null
+      },
+      "1": {
+        "n": 1145,
+        "majority_correct": null
+      },
+      "2": {
+        "n": 2489,
+        "majority_correct": null
+      },
+      "3": {
+        "n": 2460,
+        "majority_correct": null
+      },
+      "4": {
+        "n": 2092,
+        "majority_correct": null
+      },
+      "5": {
+        "n": 1686,
+        "majority_correct": null
+      },
+      "6": {
+        "n": 1451,
+        "majority_correct": null
+      },
+      "7": {
+        "n": 1499,
+        "majority_correct": null
+      },
+      "8": {
+        "n": 2867,
+        "majority_correct": null
+      }
+    },
+    "filter_seconds": 141.2,
+    "total_seconds": 2813.8,
+    "seed": 200,
+    "k": 8,
+    "adapter": "/workspace/runs/overnight/adapters/p10_pair_s0_b.pt",
+    "seconds": 2671.4,
+    "sequences": 125680,
+    "output_tokens": 19797218,
+    "output_tokens_per_s": 7411,
+    "mean_output_tokens": 157.5,
+    "hit_max_tokens": 0.018
+  }
+}

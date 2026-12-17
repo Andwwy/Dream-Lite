@@ -34,3 +34,22 @@ p, w = ten["pair"]["held_out"], ten["win"]["held_out"]
 gap = lambda h: h["winner_change"] - h["loser_change"]
 assert gap(p) > 1 and gap(p) > 2 * gap(w) and w["winner_change"] > 0 and w["loser_change"] > 0, (p, w)
 print(f"ok 2: winner - loser change: pairs {gap(p):.1f}, winners only {gap(w):.1f} (loser {w['loser_change']:+.1f})")
+# 3. --init: round 2 starts from the round 1 model, which is also the DPO reference
+def weights(name): return torch.load(t / f"adapters/{name}.pt")["weights"]
+def two(prefix, *more):
+    subprocess.run([sys.executable, "-m", "dreamlite.pairs", "train", t / "p", "--prefix", prefix, "--arms", "pair", "--step_pairs", "8", "--decay",
+                    "--warmup", "2", "--ckpt_pairs", "0", "--base", t / "m", "--out", t, *more], cwd=R, check=True, capture_output=True)
+    return json.loads((t / f"results/{prefix}_pair_s0_b.json").read_text())["train"]
+first = t / "adapters/e10_pair_s0_b.pt"
+still = two("still", "--init", str(first), "--lr", "0", "--alpha", "0")      # alpha 0: the DPO term alone
+a, b = weights("e10_pair_s0_b"), weights("still_pair_s0_b")
+assert all(torch.equal(a[n][i], b[n][i]) for n in a for i in (0, 1)), "no learning rate: the round 1 model comes back"
+h = still["held_out"]
+assert h["winner_change"] == 0 and h["loser_change"] == 0, h              # changes are counted from round 1, not from the base
+assert abs(h["winner_preferred_base"] - ten["pair"]["held_out"]["winner_preferred"]) < 1e-9, h
+# at the reference the DPO term is log 2 for every pair (weight 0.5); with the base as reference it would already be far smaller
+assert abs(still["loss_first"] - 0.5 * 0.6931) < 2e-3 and abs(still["loss_last"] - 0.5 * 0.6931) < 2e-3, still
+moved = two("moved", "--init", str(first), "--lr", "1e-3", "--epochs", "3")
+c = weights("moved_pair_s0_b")
+assert gap(moved["held_out"]) > 0 and any(not torch.equal(a[n][1], c[n][1]) for n in a), moved
+print("ok 3: --init starts at the round 1 model and measures from it")

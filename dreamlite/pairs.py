@@ -15,6 +15,7 @@ Steps: by default each step is one length-sorted batch under --batch_tokens (abo
 long) and the learning rate is constant after warmup, so the --ckpt_pairs checkpoint (<tag>_a) is a shorter run of
 the same configuration; the end of the pass is <tag>_b. With --step_pairs 16 --decay (ScPO's settings) every step
 averages 16 random pairs and the learning rate falls to zero on a cosine; use --ckpt_pairs 0 (no <tag>_a) there.
+--init ADAPTER: round 2 of ScPO and IRPO. The run starts from the round 1 model and that model is also the DPO reference.
 --epochs repeats the pairs in a new order each pass. Before and after, the log-probability of held-out winners
 and losers is measured (our version of IRPO, arXiv 2404.19733, Figure 2a).
 """
@@ -153,9 +154,26 @@ def train(a):
                 for d, w, l in zip(b, s[:len(b)].tolist(), s[len(b):].tolist()):
                     yield d, w, l
 
+    init = torch.load(a.init, map_location=dev)["weights"] if a.init else None
+    assert init is None or init.keys() == wrapped.keys()
+
+    def reset(seed):
+        """The starting model: the base (B = 0), or the --init adapter."""
+        torch.manual_seed(seed)
+        with torch.no_grad():
+            for n, l in wrapped.items():
+                if init:
+                    assert l.A.shape == init[n][0].shape and l.B.shape == init[n][1].shape
+                    l.A.copy_(init[n][0])
+                    l.B.copy_(init[n][1])
+                else:
+                    torch.nn.init.kaiming_uniform_(l.A, a=math.sqrt(5))
+                    torch.nn.init.zeros_(l.B)
+
     tr, he = batches(load("train")), batches(load("held"))
     t0 = time.time()
-    for d, w, l in measure(tr + he):            # adapters start at zero: these are the base model's
+    reset(0)
+    for d, w, l in measure(tr + he):            # the starting model's log-probabilities are the DPO reference
         d["ref_w"], d["ref_l"] = w, l
     n_tr = sum(map(len, tr))
     print(json.dumps(dict(train_pairs=n_tr, held_pairs=sum(map(len, he)), batches=len(tr), ref_seconds=round(time.time() - t0, 1))), flush=True)
@@ -173,10 +191,7 @@ def train(a):
         for arm in a.arms.split(","):
             assert arm in ARMS
             tag = f"{a.prefix}_{arm}_s{seed}"
-            torch.manual_seed(seed)
-            for l in wrapped.values():
-                torch.nn.init.kaiming_uniform_(l.A, a=math.sqrt(5))
-                torch.nn.init.zeros_(l.B)
+            reset(seed)
             opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0)
             rng = random.Random(seed)                   # same steps in every arm
             steps = []
@@ -195,7 +210,7 @@ def train(a):
             def save(suffix):
                 save_adapter(wrapped, adapters / f"{tag}_{suffix}.pt", a.rank, 2 * a.rank)
                 st = dict(arm=arm, seed=seed, pairs=done, steps=len(hist), lr=a.lr, beta=a.beta, alpha=a.alpha, rank=a.rank,
-                          batch_tokens=a.batch_tokens, step_pairs=a.step_pairs, decay=a.decay, warmup=a.warmup, epochs=a.epochs, data=a.data, seconds=round(time.time() - t0, 1), held_out=held_out(),
+                          batch_tokens=a.batch_tokens, step_pairs=a.step_pairs, decay=a.decay, warmup=a.warmup, epochs=a.epochs, data=a.data, init=a.init, seconds=round(time.time() - t0, 1), held_out=held_out(),
                           loss_first=round(sum(hist[:10]) / len(hist[:10]), 4), loss_last=round(sum(hist[-10:]) / len(hist[-10:]), 4))
                 update_json(Path(a.out) / "results" / f"{tag}_{suffix}.json", train=st)
                 print(f"TRAIN {tag}_{suffix} {json.dumps(st)}", flush=True)
@@ -255,6 +270,7 @@ def main():
     t.add_argument("--step_pairs", type=int, default=0, help="pairs averaged per step (0: one --batch_tokens batch)")
     t.add_argument("--epochs", type=int, default=1, help="passes over the pairs (ScPO: 10); --decay spans all of them")
     t.add_argument("--decay", action="store_true", help="cosine decay of the learning rate to zero after warmup")
+    t.add_argument("--init", help="lora.save_adapter file (same rank) to start from; also the DPO reference")
     t.add_argument("--base")
     t.add_argument("--tokenizer")
     t.add_argument("--out", default="/workspace/runs/overnight")

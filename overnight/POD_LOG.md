@@ -610,3 +610,48 @@ Reading, fixed before the run, MATH 4,500, greedy:
 - line only - `prompt_next`: how much of the prompt's effect training kept.
 - No answer and length are read with it: does the overshoot (23%, 883 characters) come from the reference or from the training?
 - The 325 problems were picked by the vote. This run does not show that unpicked dreams would do as well.
+
+## 2026-12-17 job 190: a second round of voted/outvoted pairs (written before any result)
+Asked for by Andwwy. Job 170 was round 1: pairs +1.6 [+0.5, +2.7]. ScPO's second round on MATH adds 2.4 to the first one's 2.9 (14.5, 17.4, 19.7;
+8B model, Table 2), and IRPO gains in its second round too.
+As in both papers: round 2 starts from the round 1 model, that model writes and votes on the solutions, is the DPO reference, and only the new pairs
+are used. Everything else is round 1's: 28,800 dream prompts, vote bar 4 of 8, training settings. Each seed goes on from its own round 1 model.
+ScPO raises its bar to 0.6 of the votes in round 2. We do not: on round 1's dreams 5 of 8 leaves 1,800 pairs instead of 3,072, while ScPO's count grew.
+Reading, fixed before the run, MATH 4,500, greedy, final checkpoint, `interval()`:
+- round 2 - round 1, paired by seed (round 1 = the same models scored again on the same pod): excludes 0 and positive -> a second round helps.
+  Not seen -> we say so; with 3 seeds a gain of 1.2 is the smallest that can be seen and about 1.7 is needed to see it 4 times in 5.
+- round 2 - untrained (one more untrained run on this pod): what two rounds of voting are worth together. Against the prompted untrained model (43.9) and the line-only model (43.3) as context.
+- round 2 - round 1 on the problems the untrained model answers, and on those it does not: round 1 gained only by finishing more answers.
+- Held-out pairs, winner preferred before and after training: a null with no change here means it did not learn; with a change, that the pairs do not help the test.
+- Also reported: how many dreams pass the vote in round 2 against round 1, pairs, length, no answer.
+Differences from the papers: all problems are dreamed, new ones in round 2 (ScPO keeps its real problems and adds generated ones; IRPO repeats its real ones);
+losers must be finished; LoRA; no checkpoint chosen on labels; vote bar not raised.
+If round 2 helps, this run cannot say whether the new pairs did it or just more training.
+
+### Job 190 result (2026-12-17): the second round loses what the first one gained
+MATH 4,500, greedy, 3 seeds (`overnight/pairs_round2_stats.py`). Three pods, 19:25-21:24 UTC, $5.17.
+
+| | accuracy | seeds | no answer | median length |
+|---|---|---|---|---|
+| untrained (3 runs) | 39.3 | 39.4, 39.3, 39.4 | 11.3% | 303 |
+| round 1, scored again on these pods | 40.9 | 40.8, 41.0, 41.0 | 5.5% | 269 |
+| round 2 | 39.3 | 39.2, 40.0, 38.7 | 3.5% | 253 |
+
+- By the rule: round 2 - round 1 = **-1.6 [-2.8, -0.4]**, lower in every seed (-1.6, -1.0, -2.3). Round 2 - untrained -0.1 [-1.5, +1.4].
+- Answered problems (3,842): -1.8 [-3.6, -0.1]. The 658 the untrained model leaves open: -0.6 [-3.2, +2.1], so no more finishing was left to gain.
+- Quiz: 3 tries averaged 42.9 -> 42.8 (-0.1 [-1.9, +1.6]); greedy 46.5 -> 43.1 (-3.5 [-6.2, -0.7]).
+- It did learn the pairs: held-out winner preferred 65% -> 71% on average, loser log-probability -6.6, winner -0.8.
+
+Why (looked at after the result, `overnight/pairs_round2_why.py`; quiz, 3 sampled tries per problem):
+
+| | all 3 tries agree | right when they agree | agree on a wrong answer | right when answered (MATH) |
+|---|---|---|---|---|
+| untrained | 16% | 97% | 0.5% | 44.4 |
+| round 1 | 32% | 85% | 4.7% | 43.3 |
+| round 2 | 41% | 77% | 9.5% | 40.7 |
+
+Training on the vote makes the model agree with itself faster than it makes it right, so each round the vote says less about correctness. On the dreams:
+19% unanimous in round 2 against 3% in round 1, and the same bar of 4 of 8 let through 5,326 to 6,039 pairs against 3,072.
+Limits: more pairs at 10 passes also means about twice the steps (3,140-3,590 against 1,730), so this is the recipe's second round, not the votes
+alone; the last checkpoint is used, where ScPO picks one on labelled problems; one setting, 1.7B model; the higher vote bar was not tried.
+Models: `~/dream-lite-models/pairs_round2/r2_pair_s{0,1,2}_b.pt` on Andwwy's Mac.

@@ -62,6 +62,7 @@ def main():
     ap.add_argument("--n", type=int, default=4000, help="valid problems wanted")
     ap.add_argument("--oversample", type=float, default=1.8, help="prompts per wanted problem")
     ap.add_argument("--model", default=BASE)
+    ap.add_argument("--adapter", help="lora.save_adapter file beside --model: a later round dreams with the model so far")
     ap.add_argument("--max_tokens", type=int, default=300)
     ap.add_argument("--levels", help="seed only from these MATH levels, e.g. 4,5 (default: all)")
     ap.add_argument("--stop_par", action="store_true",
@@ -80,7 +81,7 @@ def main():
     for _ in range(int(a.n * a.oversample)):
         seeds = rng.sample(pool, 4)
         prompts.append(HEADER + "".join(f"Problem:\n{s['problem']}\n\n" for s in seeds) + "Problem:\n")
-    llm = load_llm(a.model)
+    llm = load_llm(a.model, adapter=a.adapter)
     t0 = time.time()
     texts, st = generate(llm, prompts, with_finish=True, temperature=1.0, top_p=0.95, max_tokens=a.max_tokens,
                          stop=STOP + (["\n\n"] if a.stop_par else []), seed=a.seed)
@@ -115,7 +116,7 @@ def main():
     problems = problems[:a.n]
     (out / f"{a.tag}.problems.jsonl").write_text("\n".join(json.dumps(dict(problem=p)) for p in problems) + "\n")
     summary = dict(prompts=len(prompts), stop_par=a.stop_par, valid=valid, used=len(problems), dropped=drop, seed=a.seed,
-                   model=a.model, total_seconds=round(time.time() - t0, 1), **st)
+                   model=a.model, adapter=a.adapter, total_seconds=round(time.time() - t0, 1), **st)
     update_json(Path(a.out) / "results" / f"{a.tag}.json", imagine=summary)
     print(f"[{a.tag}] imagine: {json.dumps(summary)}", flush=True)
 
