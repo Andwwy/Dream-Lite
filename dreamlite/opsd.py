@@ -70,16 +70,19 @@ def teacher_prompt(prefix, problem, ref, shown=None, line=""):
 
 
 @contextlib.contextmanager
-def lora_off(wrapped):
-    """The step-0 policy: every adapter contributes zero."""
+def lora_off(wrapped, start=None):
+    """The step-0 policy: every adapter contributes zero, or is back at `start` ({name: (A, B)}, --init)."""
     scales = {n: l.scale for n, l in wrapped.items()}
-    for l in wrapped.values():
-        l.scale = 0.0
+    for n, l in wrapped.items():
+        if start:
+            l.fixed = start[n]
+        else:
+            l.scale = 0.0
     try:
         yield
     finally:
         for n, l in wrapped.items():
-            l.scale = scales[n]
+            l.scale, l.fixed = scales[n], None
 
 
 def autocast():
@@ -101,7 +104,7 @@ def load_refs(ref, seed):
             r = json.loads(l)
             if r["problem"] not in seen:          # dream files hold 2 majority solutions per problem
                 seen.add(r["problem"])
-                rows.append(dict(problem=r["problem"], ref=r["solution"], shown=r.get("shown_problem")))
+                rows.append(dict(problem=r["problem"], ref=r.get("solution", ""), shown=r.get("shown_problem")))
     random.Random(seed).shuffle(rows)
     return rows
 
@@ -162,7 +165,7 @@ def gather(h, prompt_lens, comp_lens):
     return torch.cat(rows)
 
 
-def opsd_loss_sum(model, wrapped, items, *, temperature, clip, chunk):
+def opsd_loss_sum(model, wrapped, items, *, temperature, clip, chunk, start=None):
     """Summed clipped KL over the completion tokens of `items` (with a graph for the adapters).
 
     items: [(student_prompt_ids, teacher_prompt_ids, completion_ids)]
@@ -176,7 +179,7 @@ def opsd_loss_sum(model, wrapped, items, *, temperature, clip, chunk):
     with autocast():
         hs = model.base_model(input_ids=xs, attention_mask=ms).last_hidden_state
         hs = gather(hs, [len(s) for s, _, _ in items], [len(c) for c in comp])
-        with torch.no_grad(), lora_off(wrapped):
+        with torch.no_grad(), lora_off(wrapped, start):
             ht = model.base_model(input_ids=xt, attention_mask=mt).last_hidden_state
             ht = gather(ht, [len(t) for _, t, _ in items], [len(c) for c in comp])
 
@@ -204,17 +207,26 @@ def answer_match(tok, comp_ids, ref):
 
 def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_batch, refresh, lr, warmup,
                max_grad_norm, temperature, top_p, top_k, max_new, gen_batch, clip, chunk, max_teacher_len,
-               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4, line="", line_only=False):
+               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4, line="", line_only=False, init=None):
     """on_save(step, state): called every save_every steps; state is what `resume` takes to continue.
-    on_rollouts(samples): the first log_rollouts rollouts of each generation round, as dicts."""
+    on_rollouts(samples): the first log_rollouts rollouts of each generation round, as dicts.
+    init: {name: (A, B)}, the model an earlier cycle ended with. The student starts there and so does the teacher,
+    which stays there: the teacher is always the model at step 0."""
     torch.manual_seed(seed)
     for l in wrapped.values():                    # re-initialise with this seed, as in lora.train
         nn.init.kaiming_uniform_(l.A, a=math.sqrt(5))
         nn.init.zeros_(l.B)
+    if init:
+        assert init.keys() == wrapped.keys()
+        init = {n: (A.to(wrapped[n].A), B.to(wrapped[n].B)) for n, (A, B) in init.items()}
+        with torch.no_grad():
+            for n, l in wrapped.items():
+                l.A.copy_(init[n][0])             # a different rank raises here
+                l.B.copy_(init[n][1])
     params = [p for l in wrapped.values() for p in (l.A, l.B)]
     opt = torch.optim.AdamW(params, lr=lr, weight_decay=0.0)
     scaler = torch.amp.GradScaler("cuda", enabled=DEV == "cuda" and DTYPE == "float16")
-    order, pos, start = list(refs), 0, 0
+    order, pos, first = list(refs), 0, 0
     queue, history, t0, gen_s = [], [], time.time(), None
     totals = dict(rollouts=0, tokens=0, hit_max=0, match=0, skipped_long=0)
     if resume:
@@ -225,13 +237,13 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
                 l.B.copy_(B)
         opt.load_state_dict(resume["opt"])
         scaler.load_state_dict(resume["scaler"])
-        start, pos, queue = resume["step"], resume["pos"], resume["queue"]
+        first, pos, queue = resume["step"], resume["pos"], resume["queue"]
         history, totals = resume["history"], resume["totals"]
         t0 = time.time() - resume["seconds"]
         torch.set_rng_state(resume["rng"].cpu())  # main() loads the state onto the GPU
         if DEV == "cuda" and resume.get("cuda_rng") is not None:
             torch.cuda.set_rng_state_all([s.cpu() for s in resume["cuda_rng"]])
-        log(f"resumed at step {start}")
+        log(f"resumed at step {first}")
 
     def state(step):
         return dict(step=step, pos=pos, queue=queue, history=history, totals=totals,
@@ -240,7 +252,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
                     opt=opt.state_dict(), scaler=scaler.state_dict(), rng=torch.get_rng_state(),
                     cuda_rng=torch.cuda.get_rng_state_all() if DEV == "cuda" else None)
 
-    for step in range(start, steps):
+    for step in range(first, steps):
         if not queue:
             take = []
             for _ in range(batch * refresh):
@@ -280,7 +292,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
         loss_total = 0.0
         for i in range(0, len(items), micro_batch):
             mb = [(s, t, c) for s, t, c, _, _ in items[i:i + micro_batch]]
-            loss = opsd_loss_sum(model, wrapped, mb, temperature=temperature, clip=clip, chunk=chunk) / n_tok
+            loss = opsd_loss_sum(model, wrapped, mb, temperature=temperature, clip=clip, chunk=chunk, start=init) / n_tok
             scaler.scale(loss).backward()
             loss_total += loss.item()
         scaler.unscale_(opt)
@@ -342,6 +354,7 @@ def main():
     ap.add_argument("--line_only", action="store_true",
                     help="the teacher reads STEP_LINES['next'] and no reference: the prompt of quiz --step_line next. "
                          "--ref then only names the problems (and answer_match in the log)")
+    ap.add_argument("--init", help="start student and teacher from this adapter (same rank) instead of the untrained model")
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--out", default="/workspace/runs/opsd")
     a = ap.parse_args()
@@ -349,6 +362,8 @@ def main():
         ap.error("--step_line and --line_only are two different teachers")
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
+    if DEV == "cuda" and os.environ.get("DREAMLITE_TRAIN_FRAC"):      # share the card: PyTorch reuses freed memory within this part
+        torch.cuda.set_per_process_memory_fraction(float(os.environ["DREAMLITE_TRAIN_FRAC"]))
     tok = AutoTokenizer.from_pretrained(BASE)
     train_rows, _ = data.math_train_dev()
     prefix = data.math_prefix(train_rows)
@@ -396,11 +411,12 @@ def main():
                        max_new=a.max_new, gen_batch=a.gen_batch, clip=a.clip, chunk=a.chunk,
                        max_teacher_len=a.max_teacher_len, on_save=on_save, save_every=a.save_every, log=log,
                        resume=resume, on_rollouts=on_rollouts, log_rollouts=a.log_rollouts,
-                       line=data.STEP_LINES["next"] if a.line_only else STEP_LINE if a.step_line else "", line_only=a.line_only)
+                       line=data.STEP_LINES["next"] if a.line_only else STEP_LINE if a.step_line else "", line_only=a.line_only,
+                       init=torch.load(a.init)["weights"] if a.init else None)
     save_adapter(wrapped, out / "adapters" / f"{a.tag}.pt", a.rank, 2 * a.rank)
     stats.update(base=a.base, dtype=DTYPE, seed=a.seed, rank=a.rank, alpha=2 * a.rank, ref=a.ref, batch=a.batch,
                  refresh=a.refresh, temperature=a.temperature, clip=a.clip, max_new=a.max_new, step_line=a.step_line,
-                 line_only=a.line_only)
+                 line_only=a.line_only, init=a.init)
     update_json(out / "results" / f"{a.tag}.json", train=stats)
     state_path.unlink(missing_ok=True)
     print(f"[{a.tag}] train: {json.dumps(stats)}", flush=True)

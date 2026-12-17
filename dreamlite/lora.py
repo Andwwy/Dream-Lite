@@ -5,6 +5,7 @@ Used unchanged by B2 (gold solutions), B3 (self-labelled real questions) and dre
 """
 import json
 import math
+import os
 import random
 import time
 from pathlib import Path
@@ -26,9 +27,11 @@ class LoRALinear(nn.Module):
         self.A = nn.Parameter(torch.empty(rank, base.in_features, device=base.weight.device))
         self.B = nn.Parameter(torch.zeros(base.out_features, rank, device=base.weight.device))
         nn.init.kaiming_uniform_(self.A, a=math.sqrt(5))
+        self.fixed = None       # (A, B) used instead of the trained ones, while opsd's teacher runs
 
     def forward(self, x):
-        return self.base(x) + (x @ self.A.T @ self.B.T) * self.scale
+        A, B = self.fixed or (self.A, self.B)
+        return self.base(x) + (x @ A.T @ B.T) * self.scale
 
 
 def add_lora(model, rank=16, alpha=32):
@@ -142,9 +145,11 @@ def train(model, tok, wrapped, pairs, *, seed, lr=1e-4, batch_tokens=3000, warmu
 
 
 def save_adapter(wrapped, path, rank, alpha):
+    tmp = f"{path}.tmp"         # renamed when complete, so a reader never sees half a file
     torch.save(dict(rank=rank, alpha=alpha,
                     weights={n: (l.A.detach().float().cpu(), l.B.detach().float().cpu())
-                             for n, l in wrapped.items()}), path)
+                             for n, l in wrapped.items()}), tmp)
+    os.replace(tmp, path)
 
 
 def load_adapter(model, path):

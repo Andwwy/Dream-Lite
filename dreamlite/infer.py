@@ -25,6 +25,8 @@ def load_llm(model, max_num_seqs=256, adapter=None):
     from vllm.lora.request import LoRARequest
     llm = LLM(model=model, dtype=DTYPE, max_model_len=4096, seed=0, enable_lora=True, max_lora_rank=MAX_LORA_RANK,
               gpu_memory_utilization=float(os.environ.get("DREAMLITE_GPU_FRAC", "0.90")),
+              # beside a training run: a fixed cache, since free memory cannot be measured while the training's changes
+              kv_cache_memory_bytes=int(float(os.environ.get("DREAMLITE_KV_GB", 0)) * 2**30) or None,
               max_num_seqs=int(os.environ.get("DREAMLITE_MAX_SEQS", max_num_seqs)))
     llm.lora_request = None
     if adapter:

@@ -265,3 +265,52 @@ for mb in (1, 2, 4):
     losses.append(rec["loss"])
 assert max(losses) - min(losses) < 1e-3, losses
 print(f"ok 13: loss per token {losses[0]}, the same for micro-batches of 1, 2 and 4")
+
+# 14. --init: student and teacher both start from the earlier cycle's model, and the teacher stays there
+torch.manual_seed(5)
+init = {n: (torch.randn_like(l.A) * 0.1, torch.randn_like(l.B) * 0.1) for n, l in wrapped.items()}
+for n, l in wrapped.items():
+    l.A.data.copy_(init[n][0]); l.B.data.copy_(init[n][1])
+with torch.no_grad(): at_init = base_logits(ids)
+logs, seen = [], []
+
+
+def spy(m, w, items, **k):
+    with torch.no_grad():
+        with opsd.lora_off(w, k["start"]): seen.append(base_logits(ids))
+        seen.append(base_logits(ids))
+    return real_loss(m, w, items, **k)
+
+
+opsd.opsd_loss_sum = spy
+try:      # an empty line makes the two prompts the same, so only the models can differ
+    opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=logs.append, line="", line_only=True, init=init,
+                    **dict(kw, steps=3, micro_batch=4, clip=0.0, lr=1e-2, max_new=6))
+    opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=logs.append, line=nxt, line_only=True, init=init,
+                    **dict(kw, steps=3, micro_batch=4, clip=0.0, lr=1e-2, max_new=6))
+finally:
+    opsd.opsd_loss_sum = real_loss
+assert json.loads(logs[0])["loss"] == 0, logs[0]                                   # same model, same prompt
+assert all(torch.allclose(t, at_init, atol=1e-5) for t in seen[::2])               # the teacher never moves
+assert torch.allclose(seen[7], at_init, atol=1e-5) and (seen[-1] - at_init).abs().max() > 1e-3   # the student starts there and moves
+assert all(l.fixed is None for l in wrapped.values()) and (at_init - ref0).abs().max() > 1e-3
+print("ok 14: with --init the teacher is the earlier cycle's model throughout")
+
+# 15. the student never reads the step-by-step line; only the teacher does
+sp, real_ro = [], opsd.rollouts
+opsd.rollouts = lambda m, t, prompts, **k: sp.extend(prompts) or real_ro(m, t, prompts, **k)
+try:
+    opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=lambda x: None, line=nxt, line_only=True, **dict(kw, steps=1, batch=2, max_new=4))
+finally:
+    opsd.rollouts = real_ro
+assert sp and all(nxt not in p for p in sp), sp
+print("ok 15: the student answers without the line")
+
+# 16. a run with --init that is stopped and started again goes on from the saved weights, not from the init
+states, ikw = {}, dict(kw, steps=4, lr=1e-2, max_new=6)
+opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=lambda x: None, line=nxt, line_only=True, init=init,
+                on_save=lambda k, st: states.__setitem__(k, copy.deepcopy(st)), **ikw)
+w = {n: l.B.detach().clone() for n, l in wrapped.items()}
+opsd.train_opsd(model, tok, wrapped, refs, prefix4, log=lambda x: None, line=nxt, line_only=True, init=init, resume=states[2], **ikw)
+assert max((l.B - w[n]).abs().max().item() for n, l in wrapped.items()) < 1e-6
+print("ok 16: stopping and starting again with --init changes nothing")
