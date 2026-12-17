@@ -61,7 +61,10 @@ def teacher_prompt(prefix, problem, ref, shown=None, line=""):
     only difference. In the examples a blank line always ends a solution; it must here too.
     `shown` is the problem the reference solves when that is not `problem` (the "other" control):
     the example must pair a solution with its own problem.
-    `line` goes between the example and the student's problem (empty, or STEP_LINE)."""
+    `line` goes between the example and the student's problem (empty, or STEP_LINE).
+    ref None: no example at all, only `line` (--line_only)."""
+    if ref is None:
+        return student_prompt(prefix + line, problem)
     ref = re.sub(r"\n\s*\n", "\n", ref.strip())
     return student_prompt(prefix + data.math_prompt("", shown or problem) + ref + "\n\n" + line, problem)
 
@@ -201,7 +204,7 @@ def answer_match(tok, comp_ids, ref):
 
 def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_batch, refresh, lr, warmup,
                max_grad_norm, temperature, top_p, top_k, max_new, gen_batch, clip, chunk, max_teacher_len,
-               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4, line=""):
+               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4, line="", line_only=False):
     """on_save(step, state): called every save_every steps; state is what `resume` takes to continue.
     on_rollouts(samples): the first log_rollouts rollouts of each generation round, as dicts."""
     torch.manual_seed(seed)
@@ -253,7 +256,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
             for r, p, c, h in zip(take, sp, comps, hits):
                 totals["rollouts"] += 1
                 s_ids = tok(p)["input_ids"]
-                t_ids = tok(teacher_prompt(prefix, r["problem"], r["ref"], r.get("shown"), line))["input_ids"]
+                t_ids = tok(teacher_prompt(prefix, r["problem"], None if line_only else r["ref"], r.get("shown"), line))["input_ids"]
                 if len(t_ids) + len(c) > max_teacher_len:
                     totals["skipped_long"] += 1
                     continue
@@ -336,9 +339,14 @@ def main():
                     help="write <tag>.state.pt at every save and continue from it if it exists")
     ap.add_argument("--log_rollouts", type=int, default=4, help="full rollouts logged per step")
     ap.add_argument("--step_line", action="store_true", help="the teacher also reads STEP_LINE (the old instruction)")
+    ap.add_argument("--line_only", action="store_true",
+                    help="the teacher reads STEP_LINES['next'] and no reference: the prompt of quiz --step_line next. "
+                         "--ref then only names the problems (and answer_match in the log)")
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--out", default="/workspace/runs/opsd")
     a = ap.parse_args()
+    if a.step_line and a.line_only:
+        ap.error("--step_line and --line_only are two different teachers")
 
     from transformers import AutoModelForCausalLM, AutoTokenizer
     tok = AutoTokenizer.from_pretrained(BASE)
@@ -388,10 +396,11 @@ def main():
                        max_new=a.max_new, gen_batch=a.gen_batch, clip=a.clip, chunk=a.chunk,
                        max_teacher_len=a.max_teacher_len, on_save=on_save, save_every=a.save_every, log=log,
                        resume=resume, on_rollouts=on_rollouts, log_rollouts=a.log_rollouts,
-                       line=STEP_LINE if a.step_line else "")
+                       line=data.STEP_LINES["next"] if a.line_only else STEP_LINE if a.step_line else "", line_only=a.line_only)
     save_adapter(wrapped, out / "adapters" / f"{a.tag}.pt", a.rank, 2 * a.rank)
     stats.update(base=a.base, dtype=DTYPE, seed=a.seed, rank=a.rank, alpha=2 * a.rank, ref=a.ref, batch=a.batch,
-                 refresh=a.refresh, temperature=a.temperature, clip=a.clip, max_new=a.max_new, step_line=a.step_line)
+                 refresh=a.refresh, temperature=a.temperature, clip=a.clip, max_new=a.max_new, step_line=a.step_line,
+                 line_only=a.line_only)
     update_json(out / "results" / f"{a.tag}.json", train=stats)
     state_path.unlink(missing_ok=True)
     print(f"[{a.tag}] train: {json.dumps(stats)}", flush=True)

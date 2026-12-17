@@ -221,6 +221,14 @@ try:
 finally:
     opsd.teacher_prompt = real_tp
 assert seen == ["", "", old, old], seen
+# --line_only: the teacher reads exactly what quiz --step_line next gives the untrained model, and never a reference
+nxt, seen = data.STEP_LINES["next"], []
+opsd.teacher_prompt = lambda *x: seen.append((x[1], real_tp(*x))) or real_tp(*x)
+try:
+    opsd.train_opsd(model, tok, wrapped, list(got.values()), prefix4, line=nxt, line_only=True, **dict(kw, steps=1, batch=2, max_new=4))
+finally:
+    opsd.teacher_prompt = real_tp
+assert len(seen) == 2 and all(t == data.math_prompt(prefix4 + nxt, q) for q, t in seen), seen
 print("ok 11: the teacher's example shows the problem its reference solves")
 
 # 12. a seed sets its own LoRA start and problem order, and the same seed gives the same ones

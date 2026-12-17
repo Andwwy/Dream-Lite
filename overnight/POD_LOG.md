@@ -599,3 +599,14 @@ What the gain is made of (looked at afterwards, not part of the rule):
 - Quiz with 3 tries: pairs +10.0 [+7.3, +12.8], winners +8.0 [+5.5, +10.5]. Quiz greedy: -0.9 [-4.5, +2.6] and -3.5 [-7.2, +0.2]. The quiz gain is in sampled answers only.
 - Held-out pairs: winner preferred 75% (pairs), 71% (winners), 69% before. The winner's log-probability rises by 11, the loser's by 2 (pairs) or 6.5 (winners).
 - Still below the untrained model that reads the instruction (43.9): -3.0 [-4.3, -1.7].
+
+## 2026-12-17 job 180: is the voted solution needed at all? (written before any result)
+Asked for by Andwwy. `opsd2_lineonly`: job 150 with the reference removed. The teacher reads only the step-by-step line (`next`), which is exactly
+the prompt that gave the untrained model 43.9 (job 165). Same 325 problems, seeds, recipe and scoring. About 1 h with setup, $0.90.
+Reading, fixed before the run, MATH 4,500, greedy:
+- line only - untrained: range excludes 0 and is positive -> the line can be trained in with no solution and no answer vote in the loss.
+- line only - job 150 (paired by seed): excludes 0 and is negative -> the voted solution adds something on top of the line. Not seen -> no sign that
+  it is needed; with 3 seeds and job 150's spread (42.2 to 44.8) a gap under about 2.5 cannot be ruled out.
+- line only - `prompt_next`: how much of the prompt's effect training kept.
+- No answer and length are read with it: does the overshoot (23%, 883 characters) come from the reference or from the training?
+- The 325 problems were picked by the vote. This run does not show that unpicked dreams would do as well.
