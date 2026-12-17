@@ -490,3 +490,112 @@ range, never as "equal": 3 seeds show a gap of about 1.1 between arms, and about
 - `other` cannot copy from its reference, so it may simply change less. Compare the loss at step 1 across arms
   (`logs/*.steps.jsonl`) before reading its score. `answer_match` in its log means nothing.
 - A smaller gain than job 130's has several possible causes (instruction, stopping, sets). Job 145 separates only the rounding.
+
+## 2026-12-16 jobs 140 and 145: the gain does not survive the clean setup
+Both finished without errors, 169 min, about $2.50; pod stopped. MATH 4,500, greedy, seeds 0-2, two untrained runs (39.4, 39.3).
+Numbers: the `consolidate_stats.py` command in its header, and `overnight/analysis/job140_numbers.py` (run from the repo root with `overnight/` on PYTHONPATH).
+
+| | accuracy | against untrained | no answer | median characters |
+|---|---|---|---|---|
+| untrained | 39.3 | | 11.6% | 305 |
+| voted (140) | 39.7 | +0.4 [-0.5, +1.3] | 12.9% | 310 |
+| outvoted (140) | 39.0 | -0.3 [-1.3, +0.6] | 14.2% | 315 |
+| other (140) | 40.4 | +1.0 [+0.1, +2.0] | 10.8% | 320 |
+| voted, job 130's models (145) | 45.0 | +5.6 [+2.8, +8.4] | 20.6% | 845 |
+| outvoted, job 130's models (145) | 44.7 | +5.3 [+2.1, +8.5] | 21.1% | 825 |
+
+(The last two columns are over all 5,000.)
+
+**Rule: FAIL.** Voted beats untrained by 0.4 (needed 2) and outvoted by 0.7 (needed 2); ahead of outvoted in every seed (+0.5, +0.5, +1.1).
+
+Gaps, by the reading fixed before the run:
+- voted - outvoted +0.7 [-0.0, +1.5]: not seen. Job 130's models served the new way: +0.3 [-0.4, +1.0], not seen either (it was +1.2 merged).
+- mean(voted, outvoted) - other -1.0 [-2.0, -0.0]: seen, and negative. A solution to the same problem did no better than any worked example.
+- other - untrained +1.0 [+0.1, +2.0]: seen, barely. Its loss at step 1 is about 5 times smaller (0.006-0.009 against 0.033-0.043), so it
+  mostly changes less; not evidence that it is a method.
+- job 145 - job 130: voted +1.1 [-0.6, +2.7], not seen; outvoted +1.9 [+0.2, +3.7], seen. The untrained model also scored 0.5 higher in
+  this session. The way of testing does not explain the lost gain: served the new way, the old models gain as much as before.
+
+Quiz: voted -1.6 [-3.7, +0.4] with 3 tries, -2.7 [-5.2, -0.1] greedy; outvoted -2.6 [-5.4, +0.1] and -4.8 [-7.5, -2.1]. No gain there, if anything a loss.
+
+What changed between the two trainings: the teacher's "step-by-step" instruction, the trained stop token, and 47 of 325 problems. The old models write
+answers 2.7 times as long; the new ones are as short as the untrained model's. The instruction is the likely cause, NOT proven: the instruction
+and the stop token were changed together. Separating them takes one more arm (the new setup with only the instruction put back, 3 seeds).
+
+**Next: job 150** (about 1 h, $0.90). Job 140's voted arm with only the old instruction put back in the teacher's prompt (`--step_line`), seeds 0-2.
+Reading, fixed before the run, MATH 4,500, against `opsd2_voted` (paired by seed) and the untrained runs of job 140:
+- above `opsd2_voted` (range excludes 0): the instruction itself raises the score. How much of the old +5.6 it explains is its own gain over untrained.
+- not seen: the old gain came from something else that changed (the stop token, the "Reference solution:" header, 47 of 325 problems).
+- Answer length and blank lines are read with it: the claim is that the line teaches a longer style.
+
+**Job 160** (about 40 min, $0.55), asked for by Andwwy: the same setup, references mixed by vote share (218 voted, 107 outvoted), no line.
+Reading, fixed before the run: both kinds pull the student, so it should land between voted (39.7) and outvoted (39.0). It helps only if it
+beats untrained with a range that excludes 0. It is not ScPO's or IRPO's use of both, which pushes away from the loser.
+
+**Job 170** (about 3 h 15 min, $3), asked for by Andwwy: do pairs need the papers' training length? `p10_pair` = ScPO's loss, 10 passes over 2,771 pairs
+(`pairs2`, rebuilt from the corrected votes), 16 pairs a step, cosine decay; `p10_win` = the same on winners alone. Seeds 0-2.
+Reading, fixed before the run, MATH 4,500, final checkpoint only, untrained runs of job 140:
+- pair - untrained: range excludes 0 and is positive -> dreaming with votes and pairs helps. ScPO's round 1 on MATH: +2.9 (from 14.5, an 8B model).
+- pair - win: whether the loser adds anything. ScPO's round 1: +0.6, which 3 seeds cannot show; only a gap of about 1.1 or more would be seen.
+- Not the same as ScPO: LoRA, a 1.7B model, all pairs generated, finished losers only, lr 2e-5 (an estimate), no epoch chosen on labels, one round.
+- Trained on the bare problem, tested with the 4 examples in front, as in jobs 110-130.
+- lr, votes and passes all changed since job 120, so a difference from job 120 does not say which one did it.
+
+### Job 150 result, 2026-12-17: the instruction makes the gain
+MATH 4,500, seeds 0-2. Only the instruction differs between the first two rows.
+
+| | accuracy | against untrained (39.3) | no answer | median characters |
+|---|---|---|---|---|
+| voted, instruction put back | 43.7 (42.2, 44.8, 44.2) | +4.4 [+1.9, +6.9] | 23.3% | 883 |
+| voted, no instruction (140) | 39.7 | +0.4 [-0.5, +1.3] | 12.9% | 310 |
+| voted, job 130's models (145) | 45.0 | +5.6 [+2.8, +8.4] | 20.6% | 845 |
+
+- With - without: +4.0 [+1.4, +6.6] (+2.5, +5.2, +4.4): seen. Quiz with 3 tries +8.6 [+5.3, +11.8], greedy +4.6 [+0.7, +8.5].
+- Against job 130's models: -1.2 [-4.4, +1.9], not seen. No sign that the stop token, the header or the 47 new problems mattered.
+- Same first attempts, step-1 loss 0.070 against 0.041. The student's answers grow from 163 to about 300 tokens by step 5.
+- Not tested: whether the untrained model gains as much from just reading the instruction in its own prompt.
+
+**Job 165** (about 14 min, $0.21), asked for by Andwwy: the untrained model with the instruction in its own prompt, no training. `prompt_next` is worded
+for a model shown no reference, `prompt_same` is the teacher's exact line. Run between two arms of job 170.
+Reading, fixed before the run, MATH 4,500: prompt - untrained excludes 0 -> the instruction alone helps, and job 150 distilled a prompt. Then the next
+question is whether the vote is needed at all (teacher = instruction only). If it does not help, the gain needs the reference as well.
+
+### Job 160 result, 2026-12-17: the mix lands between its parts and helps nobody
+MATH 4,500: mix 39.6 (39.2, 39.8, 39.8), +0.2 [-0.8, +1.3] against untrained; voted - mix +0.1 [-0.6, +0.9]. Quiz -2.2 [-4.7, +0.4] (3 tries), -2.3 [-4.8, +0.3] (greedy).
+
+### Job 165 result, 2026-12-17: reading the instruction gives the whole gain, without training
+| | MATH 4,500 | against untrained | no answer | median characters |
+|---|---|---|---|---|
+| untrained | 39.3 | | 11.6% | 305 |
+| untrained + instruction in the prompt, `next` | 43.9 | +4.6 [+3.3, +5.8] | 10.2% | 446 |
+| same, the teacher's exact line, `same` | 43.4 | +4.1 [+2.8, +5.4] | 13.2% | 491 |
+| trained with voted reference + instruction (150), not prompted | 43.7 | +4.4 [+1.9, +6.9] | 23.3% | 883 |
+
+- Trained - `next`: -0.2 [-2.7, +2.3], not seen. Job 150 (and job 130) is consistent with having distilled the instruction, nothing more.
+- Quiz with 3 tries: `next` +7.5 [+4.9, +10.1], trained +6.9. Quiz greedy: `next` +2.4 [-1.1, +5.9], not seen.
+- MATH-500: `next` 43.2 with one answer; the untrained vote of 8 was 43.4 (older run).
+- The trained models overshoot: twice as long as the prompted model and twice as many answers missing.
+- Not tested: a teacher that reads only the instruction, with no reference. No run so far shows the reference is unnecessary in training.
+
+### Job 170 result, 2026-12-17: pairs at the papers' length help a little, winners alone do not
+Finished without errors, pod stopped 12:52 UTC. MATH 4,500, seeds 0-2. Numbers: `consolidate_stats.py --arms 'voted=p10_pair_s{}_b' 'win=p10_win_s{}_b' --base c2_base,c2_base_b`
+and `overnight/analysis/job170_numbers.py`.
+
+| | accuracy | against untrained (39.3) | no answer | median characters |
+|---|---|---|---|---|
+| pairs, 10 passes | 40.9 (40.9, 40.8, 41.0) | +1.6 [+0.5, +2.7] | 5.6% | 268 |
+| winners alone, 10 passes | 38.5 (38.1, 39.0, 38.3) | -0.9 [-2.1, +0.4] | 4.4% | 253 |
+| untrained | 39.3 | | 11.4% | 305 |
+
+By the reading fixed before the run:
+- pair - untrained excludes 0: dreaming with votes and pairs helps. It is not the first gain without the instruction: the first method
+  (winners only, 100k tokens, 8 seeds) also gained, +1.8 [+0.6, +3.0] on these problems, tested the old way (merged adapters).
+- pair - win +2.5 [+1.3, +3.7] (+2.8, +1.9, +2.7): seen. Pushing away from the outvoted answer is what makes the difference.
+- Against job 120's pairs (`t_pair`, one pass at lr 1e-4): +2.1 [+0.9, +3.3]. lr, votes and passes all changed, so which one did it is unknown.
+
+What the gain is made of (looked at afterwards, not part of the rule):
+- Where the untrained model gives an answer (3,842 problems): pairs -0.8 [-2.0, +0.5], winners -3.8 [-5.2, -2.4]. Where it gives none (658): +15.2 and +16.0.
+  So the gain is finishing more answers, not solving better. Both arms learn to finish; pairs avoid most of the damage winners alone do.
+- Quiz with 3 tries: pairs +10.0 [+7.3, +12.8], winners +8.0 [+5.5, +10.5]. Quiz greedy: -0.9 [-4.5, +2.6] and -3.5 [-7.2, +0.2]. The quiz gain is in sampled answers only.
+- Held-out pairs: winner preferred 75% (pairs), 71% (winners), 69% before. The winner's log-probability rises by 11, the loser's by 2 (pairs) or 6.5 (winners).
+- Still below the untrained model that reads the instruction (43.9): -3.0 [-4.3, -1.7].

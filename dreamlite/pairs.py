@@ -14,7 +14,8 @@ train: loss per pair = weight * [ DPO(winner, loser; beta) + alpha * mean token 
 Steps: by default each step is one length-sorted batch under --batch_tokens (about 6 pairs, fewer when they are
 long) and the learning rate is constant after warmup, so the --ckpt_pairs checkpoint (<tag>_a) is a shorter run of
 the same configuration; the end of the pass is <tag>_b. With --step_pairs 16 --decay (ScPO's settings) every step
-averages 16 random pairs and the learning rate falls to zero on a cosine; use --ckpt_pairs 0 (no <tag>_a) there. Before and after, the log-probability of held-out winners
+averages 16 random pairs and the learning rate falls to zero on a cosine; use --ckpt_pairs 0 (no <tag>_a) there.
+--epochs repeats the pairs in a new order each pass. Before and after, the log-probability of held-out winners
 and losers is measured (our version of IRPO, arXiv 2404.19733, Figure 2a).
 """
 import argparse
@@ -178,20 +179,23 @@ def train(a):
                 torch.nn.init.zeros_(l.B)
             opt = torch.optim.AdamW(params, lr=a.lr, weight_decay=0.0)
             rng = random.Random(seed)                   # same steps in every arm
-            if a.step_pairs:
-                flat = [d for b in tr for d in b]
-                rng.shuffle(flat)
-                steps = [batches(flat[i:i + a.step_pairs]) for i in range(0, len(flat), a.step_pairs)]
-            else:
-                steps = [[b] for b in tr]
-                rng.shuffle(steps)
+            steps = []
+            for _ in range(a.epochs):                   # a new order every pass
+                if a.step_pairs:
+                    flat = [d for b in tr for d in b]
+                    rng.shuffle(flat)
+                    steps += [batches(flat[i:i + a.step_pairs]) for i in range(0, len(flat), a.step_pairs)]
+                else:
+                    one = [[b] for b in tr]
+                    rng.shuffle(one)
+                    steps += one
             flip = random.Random(1000 + seed)
             t0, done, hist, saved = time.time(), 0, [], False
 
             def save(suffix):
                 save_adapter(wrapped, adapters / f"{tag}_{suffix}.pt", a.rank, 2 * a.rank)
                 st = dict(arm=arm, seed=seed, pairs=done, steps=len(hist), lr=a.lr, beta=a.beta, alpha=a.alpha, rank=a.rank,
-                          batch_tokens=a.batch_tokens, step_pairs=a.step_pairs, decay=a.decay, warmup=a.warmup, data=a.data, seconds=round(time.time() - t0, 1), held_out=held_out(),
+                          batch_tokens=a.batch_tokens, step_pairs=a.step_pairs, decay=a.decay, warmup=a.warmup, epochs=a.epochs, data=a.data, seconds=round(time.time() - t0, 1), held_out=held_out(),
                           loss_first=round(sum(hist[:10]) / len(hist[:10]), 4), loss_last=round(sum(hist[-10:]) / len(hist[-10:]), 4))
                 update_json(Path(a.out) / "results" / f"{tag}_{suffix}.json", train=st)
                 print(f"TRAIN {tag}_{suffix} {json.dumps(st)}", flush=True)
@@ -249,6 +253,7 @@ def main():
     t.add_argument("--rank", type=int, default=16)
     t.add_argument("--batch_tokens", type=int, default=3000)
     t.add_argument("--step_pairs", type=int, default=0, help="pairs averaged per step (0: one --batch_tokens batch)")
+    t.add_argument("--epochs", type=int, default=1, help="passes over the pairs (ScPO: 10); --decay spans all of them")
     t.add_argument("--decay", action="store_true", help="cosine decay of the learning rate to zero after warmup")
     t.add_argument("--base")
     t.add_argument("--tokenizer")

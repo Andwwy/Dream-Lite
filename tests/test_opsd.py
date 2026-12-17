@@ -208,6 +208,19 @@ finally:
     opsd.teacher_prompt = real_tp
 shown = {x[1]: real_tp(*x).split("Problem:\n")[-2].split("\n\nSolution:")[0] for x in seen}
 assert shown == {"What is 2+2?": "What is 3+3?", "What is 5+5?": "What is 5+5?"}, shown
+# --step_line adds the old instruction to the teacher's prompt only, word for word, and changes nothing else
+old = ("Now write your own step-by-step solution to the same problem, ending with the final answer in \\boxed{}.\n\n")
+a, b = (opsd.teacher_prompt(prefix4, "What is 2+2?", "It is $\\boxed{4}$.", None, l) for l in ("", opsd.STEP_LINE))
+end = data.math_prompt("", "What is 2+2?")
+assert opsd.STEP_LINE == old and b == a[:-len(end)] + old + end and "step-by-step" not in a, b
+seen = []
+opsd.teacher_prompt = lambda *x: seen.append(x[-1]) or real_tp(*x)
+try:
+    for l in ("", opsd.STEP_LINE):
+        opsd.train_opsd(model, tok, wrapped, list(got.values()), prefix4, line=l, **dict(kw, steps=1, batch=2, max_new=4))
+finally:
+    opsd.teacher_prompt = real_tp
+assert seen == ["", "", old, old], seen
 print("ok 11: the teacher's example shows the problem its reference solves")
 
 # 12. a seed sets its own LoRA start and problem order, and the same seed gives the same ones

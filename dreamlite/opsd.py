@@ -48,17 +48,22 @@ from .lora import add_lora, save_adapter
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 
+# Until 2026-12-16 only the teacher read this line. --step_line puts it back, and nothing else, to measure what it did.
+STEP_LINE = data.STEP_LINES["same"]
+
+
 def student_prompt(prefix, problem):
     return data.math_prompt(prefix, problem)
 
 
-def teacher_prompt(prefix, problem, ref, shown=None):
+def teacher_prompt(prefix, problem, ref, shown=None, line=""):
     """The student's prompt with the reference as one more worked example, so the reference is the
     only difference. In the examples a blank line always ends a solution; it must here too.
     `shown` is the problem the reference solves when that is not `problem` (the "other" control):
-    the example must pair a solution with its own problem."""
+    the example must pair a solution with its own problem.
+    `line` goes between the example and the student's problem (empty, or STEP_LINE)."""
     ref = re.sub(r"\n\s*\n", "\n", ref.strip())
-    return student_prompt(prefix + data.math_prompt("", shown or problem) + ref + "\n\n", problem)
+    return student_prompt(prefix + data.math_prompt("", shown or problem) + ref + "\n\n" + line, problem)
 
 
 @contextlib.contextmanager
@@ -196,7 +201,7 @@ def answer_match(tok, comp_ids, ref):
 
 def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_batch, refresh, lr, warmup,
                max_grad_norm, temperature, top_p, top_k, max_new, gen_batch, clip, chunk, max_teacher_len,
-               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4):
+               on_save=None, save_every=0, log=print, resume=None, on_rollouts=None, log_rollouts=4, line=""):
     """on_save(step, state): called every save_every steps; state is what `resume` takes to continue.
     on_rollouts(samples): the first log_rollouts rollouts of each generation round, as dicts."""
     torch.manual_seed(seed)
@@ -248,7 +253,7 @@ def train_opsd(model, tok, wrapped, refs, prefix, *, seed, steps, batch, micro_b
             for r, p, c, h in zip(take, sp, comps, hits):
                 totals["rollouts"] += 1
                 s_ids = tok(p)["input_ids"]
-                t_ids = tok(teacher_prompt(prefix, r["problem"], r["ref"], r.get("shown")))["input_ids"]
+                t_ids = tok(teacher_prompt(prefix, r["problem"], r["ref"], r.get("shown"), line))["input_ids"]
                 if len(t_ids) + len(c) > max_teacher_len:
                     totals["skipped_long"] += 1
                     continue
@@ -330,6 +335,7 @@ def main():
     ap.add_argument("--resume", action="store_true",
                     help="write <tag>.state.pt at every save and continue from it if it exists")
     ap.add_argument("--log_rollouts", type=int, default=4, help="full rollouts logged per step")
+    ap.add_argument("--step_line", action="store_true", help="the teacher also reads STEP_LINE (the old instruction)")
     ap.add_argument("--base", default=BASE)
     ap.add_argument("--out", default="/workspace/runs/opsd")
     a = ap.parse_args()
@@ -381,10 +387,11 @@ def main():
                        max_grad_norm=a.max_grad_norm, temperature=a.temperature, top_p=a.top_p, top_k=a.top_k,
                        max_new=a.max_new, gen_batch=a.gen_batch, clip=a.clip, chunk=a.chunk,
                        max_teacher_len=a.max_teacher_len, on_save=on_save, save_every=a.save_every, log=log,
-                       resume=resume, on_rollouts=on_rollouts, log_rollouts=a.log_rollouts)
+                       resume=resume, on_rollouts=on_rollouts, log_rollouts=a.log_rollouts,
+                       line=STEP_LINE if a.step_line else "")
     save_adapter(wrapped, out / "adapters" / f"{a.tag}.pt", a.rank, 2 * a.rank)
     stats.update(base=a.base, dtype=DTYPE, seed=a.seed, rank=a.rank, alpha=2 * a.rank, ref=a.ref, batch=a.batch,
-                 refresh=a.refresh, temperature=a.temperature, clip=a.clip, max_new=a.max_new)
+                 refresh=a.refresh, temperature=a.temperature, clip=a.clip, max_new=a.max_new, step_line=a.step_line)
     update_json(out / "results" / f"{a.tag}.json", train=stats)
     state_path.unlink(missing_ok=True)
     print(f"[{a.tag}] train: {json.dumps(stats)}", flush=True)

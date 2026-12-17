@@ -15,6 +15,10 @@ SUBJECTS = ["algebra", "counting_and_probability", "geometry", "intermediate_alg
 # "\nSolution:": after some invented problems the model also re-solves the 4 prompt examples, and their last
 # box would become its answer. "\nProblem:" also covers "\n\nProblem:".
 MATH_STOP = ["\nProblem:", "\nSolution:"]
+# The instruction only the OPSD teacher read until 2026-12-16 ("same", word for word), and the same request worded for a
+# model that is shown no reference ("next"). Placed right before the problem: opsd --step_line, quiz --step_line.
+STEP_LINES = {k: f"Now write {a} step-by-step solution to the {k} problem, ending with the final answer in \\boxed{{}}.\n\n"
+              for k, a in (("same", "your own"), ("next", "a"))}
 GSM_STOP = ["\n\nQuestion:", "\nQuestion:"]
 
 

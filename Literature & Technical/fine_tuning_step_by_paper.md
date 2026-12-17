@@ -62,6 +62,28 @@ two are equal (39.3 vs 39.4). A likely cause is our own rule that the loser must
   prompts. Doubling the pairs in one cycle gave 74.8, less than a second cycle.
 - ScPO's extra problems were written by Llama-3 Instruct 8B, not by the model being trained.
 
+## How much data each paper trains on (read 2026-12-17)
+
+| Paper | Training data | Training length | Where |
+|---|---|---|---|
+| ScPO, MATH | round 1: 1.8k pairs (0.6k seed + 1.2k generated problems); round 2: 3.7k | 10 epochs, batch 16, lr 5e-6 (about 1,100 steps in round 1, computed) | Table 2, §3 |
+| ScPO, GSM8K | 5.3k pairs, then 6.5k | same | Table 1 |
+| IRPO, GSM8K | 55-60k pairs a round, from 7.5k problems | up to 5,000 steps, batch 16, lr 7e-7, 4 rounds | §3.1 |
+| LMSI | 32 solutions per question (540B model) | 10k steps, batch 32 | App. on hyperparameters |
+| OPSD | up to 30k problems with solutions | 100 steps; results at step 50-100 | §4.1, Table 2 |
+| R-Zero | 8,000 generated questions a round, then filtered | 15 solver steps a round, batch 128 | §3.1, App. B.1 |
+| SLEEP | size not given for math | 100 steps, batch 32 | Table 5 |
+| **Ours, winners only** | 2,256 problems, 4,512 solutions | up to 3 passes; quiz greedy fell as training grew (45.8 -> 43.0) | POD_LOG |
+| **Ours, pairs** | 2,980 pairs | 1 pass, 187 steps of 16, lr 1e-4 | POD_LOG |
+| **Ours, pairs (job 170)** | 2,771 pairs | 10 passes, 1,730 steps of 16, lr 2e-5 | POD_LOG |
+| **Ours, OPSD** | 325 problems | 1 pass, 10 steps of 32 | POD_LOG |
+
+- Size has a floor: ScPO on MATH with 0.7k pairs scored 14.76 (untrained 14.46), with 1.8k 17.36. But 6.7k less-filtered pairs
+  scored 15.44, so better-voted pairs beat more pairs (Table 5; the threshold and the size change together).
+- Our pair set is already larger than ScPO's round 1 on MATH. The first run made 1 pass against ScPO's 10; job 170 made 10.
+- "Learning from both" in ScPO and IRPO means raising the winner and LOWERING the loser. Showing an OPSD teacher a mix of voted and
+  outvoted solutions raises both, so it is not a test of that idea.
+
 ## Points to cite
 
 1. **Plain SFT on dreams is what SLEEP and SEAL do** (SLEEP §3.4, SEAL §3.1). SLEEP also says any

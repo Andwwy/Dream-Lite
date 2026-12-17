@@ -1,8 +1,9 @@
 """The quiz: the fixed 500 MATH dev problems, gold labels, average score of 3 sampled tries (and greedy).
 
-  python -m dreamlite.quiz [--model BASE] [--adapter ADAPTER.pt] --tag TAG [--mathtest]
+  python -m dreamlite.quiz [--model BASE] [--adapter ADAPTER.pt] --tag TAG [--mathtest] [--step_line next|same]
 
 --mathtest also scores one greedy try on the full MATH test set, in the same format as dreamlite.evaluate.
+--step_line puts the "step-by-step" instruction before the problem (data.STEP_LINES): what the prompt alone gives.
 """
 import argparse
 import json
@@ -20,10 +21,11 @@ def main():
     ap.add_argument("--tag", required=True)
     ap.add_argument("--tries", type=int, default=3)
     ap.add_argument("--mathtest", action="store_true")
+    ap.add_argument("--step_line", choices=data.STEP_LINES)
     ap.add_argument("--out", default="/workspace/runs/overnight")
     a = ap.parse_args()
     train, dev = data.math_train_dev()
-    prefix = data.math_prefix(train, "boxed")
+    prefix = data.math_prefix(train, "boxed") + (data.STEP_LINES[a.step_line] if a.step_line else "")
     prompts = [data.math_prompt(prefix, r["problem"]) for r in dev]
     llm = load_llm(a.model, adapter=a.adapter)
     res = {}

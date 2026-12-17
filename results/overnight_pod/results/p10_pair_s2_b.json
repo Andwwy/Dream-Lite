@@ -1,0 +1,71 @@
+{
+  "train": {
+    "arm": "pair",
+    "seed": 2,
+    "pairs": 27670,
+    "steps": 1730,
+    "lr": 2e-05,
+    "beta": 0.5,
+    "alpha": 1.0,
+    "rank": 16,
+    "batch_tokens": 3000,
+    "step_pairs": 16,
+    "decay": true,
+    "warmup": 20,
+    "epochs": 10,
+    "data": "/root/Dream-Lite/results/overnight_pod/nights/pairs2",
+    "seconds": 1226.1,
+    "held_out": {
+      "winner_change": 11.41,
+      "loser_change": 1.874,
+      "winner_preferred": 0.7567,
+      "winner_preferred_base": 0.6933,
+      "winner_gained_more": 0.7867
+    },
+    "loss_first": 0.5852,
+    "loss_last": 0.125
+  },
+  "quiz": {
+    "accuracy": 42.8,
+    "tries": 3,
+    "n": 500,
+    "by_try": [
+      43.2,
+      41.0,
+      44.2
+    ],
+    "no_answer": 2.93,
+    "seconds": 35.3,
+    "sequences": 1500,
+    "output_tokens": 254361,
+    "output_tokens_per_s": 7215,
+    "mean_output_tokens": 169.6,
+    "hit_max_tokens": 0.021
+  },
+  "quiz_greedy": {
+    "accuracy": 46.4,
+    "tries": 1,
+    "n": 500,
+    "by_try": [
+      46.4
+    ],
+    "no_answer": 5.8,
+    "seconds": 14.2,
+    "sequences": 500,
+    "output_tokens": 94179,
+    "output_tokens_per_s": 6623,
+    "mean_output_tokens": 188.4,
+    "hit_max_tokens": 0.048
+  },
+  "mathtest": {
+    "accuracy": 40.84,
+    "n": 5000,
+    "no_answer": 285,
+    "seconds": 125.3,
+    "sequences": 5000,
+    "output_tokens": 898302,
+    "output_tokens_per_s": 7168,
+    "mean_output_tokens": 179.7,
+    "hit_max_tokens": 0.047
+  }
+}

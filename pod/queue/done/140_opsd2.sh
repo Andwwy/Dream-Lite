@@ -8,7 +8,7 @@
 # leaves whole seeds of every arm; the base again at the end (c2_base_b) measures run-to-run noise.
 # Estimate from job 130 (per OPSD arm 10 min training + 6.6 min quiz, 4.6 min per base quiz), plus about 5 min of tests and
 # serving check: 2 h 40 min, $2.40 at $0.89/hour; up to 3 h, $2.70, if vLLM with an adapter is 30% slower (not measured yet).
-# Safe to restart: finished runs are skipped. Start it directly (bash pod/queue/140_opsd2.sh) on a clone of main.
+# Safe to restart: finished runs are skipped. Start it directly (bash pod/queue/done/140_opsd2.sh) on a clone of main.
 source /root/Dream-Lite/pod/lib.sh
 export DREAMLITE_MAX_SEQS=512 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 D=$REPO/results/overnight_pod/nights/teach6     # tracked in git

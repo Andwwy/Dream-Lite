@@ -1,4 +1,4 @@
-"""Dry runs of pod/lib.sh and pod/queue/140_opsd2.sh with a stub python that records every command (no GPU, no pod).
+"""Dry runs of pod/lib.sh and pod/queue/done/140_opsd2.sh with a stub python that records every command (no GPU, no pod).
 
   python tests/test_job.py          (prints the exact command sequence of job 140)
 """
@@ -106,7 +106,7 @@ assert re.search(r"vllm=0.34.0 .*sympy=1.14.0", out) and out.count("RESULT ") ==
 print("ok 1: train_dev, eval_adapter, eval_model and sweep pass --adapter; no merge; versions logged")
 
 # 2. job 140: the exact command sequence
-job = (R / "pod/queue/140_opsd2.sh").read_text()
+job = (R / "pod/queue/done/140_opsd2.sh").read_text()
 code, calls, out = sandbox(job)
 assert code == 0, out
 print("   job 140 dry run:\n" + "\n".join("     $PY " + c for c in calls))
