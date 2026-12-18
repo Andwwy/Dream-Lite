@@ -68,7 +68,43 @@ MATH-train problems, 3 sampled tries); the quiz's correct answers choose the che
     quiz is better" has no margin, and the best of many noisy quizzes wins by luck. The model to report is the one after cycle 2.
 11. **What changed in the answers.** They are longer (median 300 characters untrained, 486 after cycle 1, 1,062 after cycle 2) and read as worked
     solutions in full sentences. The share without a final answer is unchanged (11%), but 10% are now cut off by the 1,024-token limit (8% before),
-    so the limit holds the score down. Gains at every difficulty level (level 1: 75 -> 90; level 5: 15 -> 29; seed 5, all 5,000).
+    which costs 1.0 point (measured in E). Gains at every difficulty level (level 1: 75 -> 90; level 5: 15 -> 29; seed 5, all 5,000).
+
+### E, the same models scored again: long answer limit, the line in the prompt, GSM8K, MMLU (2026-12-17 evening)
+
+One most-likely answer per problem with a limit of 4,096 tokens, each also scored as if cut at 1,024 and 2,048. Untrained (1 run) and the
+chosen model of each of the 6 runs after cycle 1 and after cycle 2. HumanEval: untrained and cycle 2 only, one most-likely completion, 1,024 tokens. Cycle 3 was not scored (stopped to save credit; it is not a model we report).
+These are new runs of the same models, so the 1,024 column differs from D by 0.1-0.2.
+
+| Test | Untrained | After cycle 1 | After cycle 2 | Cycle 2 - untrained |
+|---|---|---|---|---|
+| MATH 4,500, limit 1,024 | 39.1 | 45.5 | 55.3 | |
+| MATH 4,500, limit 4,096 | 39.1 | 45.6 | **56.3** | **+17.1 [+15.2, +19.1]** |
+| MATH 4,500 with the step-by-step line, limit 4,096 | 43.6 | 55.4 | 49.8 | +6.2 [+3.8, +8.6] |
+| GSM8K test, 1,319 (never trained on) | 73.8 | 73.9 | 75.1 | +1.4 [-0.8, +3.5] |
+| MMLU, 1,000 questions, option letter | 64.4 | 63.4 | 63.4 | -1.0 [-1.9, -0.0] |
+| HumanEval, 164 coding problems, pass@1, plain prompt | 50.0 | | 48.9 | -1.1 [-4.1, +1.9] |
+
+12. **The answer limit was not hiding much.** 4,096 instead of 1,024 tokens: +1.0 [+0.8, +1.2] after cycle 2, +0.1 after cycle 1, 0 untrained.
+    2,048 already gives all of it. 5.7% of cycle-2 answers still run to 4,096 tokens: those repeat themselves and do not end.
+13. **The trained model does not get better with the line in its prompt; it gets worse:** 49.8 against 56.3 without, -6.5 [-9.0, -4.0]
+    (per run 47 to 54). After cycle 1 the line still adds +9.8 [+8.4, +11.2]; untrained +4.5 [+3.2, +5.7]. This is point 9 measured again.
+14. **GSM8K: no gain we can see.** +1.4 [-0.8, +3.5]; per run 74.5 to 76.7 against 73.8. No dream sharing 13 words with a GSM8K test problem
+    was trained on. Its answers are 150 tokens long and the untrained model already writes the steps there, so there was less to add.
+15. **MMLU: about 1 point lower, at the edge of what we can see** (-1.0 [-1.9, -0.0], the same after cycle 1 and cycle 2). MMLU is scored
+    from the option letter with no written answer, so it tests whether other knowledge was damaged, not whether step-by-step writing carries over.
+16. **Coding (HumanEval): the gain does not carry over.** The hypothesis written down before the run was that distilled step-by-step
+    thinking would help coding too. It does not: 48.9 after cycle 2 against 50.0 untrained, -1.1 [-4.1, +1.9]; per run 47.6 to 50.6. With 164
+    problems a change under about 4 points cannot be seen, so this rules out a large gain or loss, not a small one. The trained models write
+    the same kind of code as before: half of the completions are identical to the untrained model's (80-93 of 164), the body is as long (214
+    against 226 characters) and has no more comments (0.3 lines against 0.2). 2-4 completions of 164 do not parse as Python, before and after.
+    What was trained is how the model writes a MATH solution after our four worked examples; a bare function to complete does not call on it.
+17. **Left out of the paper (Andwwy, 2026-12-17): HumanEval with our "think step by step in comments" line.** It is a failed prompt, not a
+    result. For the record: the line breaks HumanEval for both models (15.9 untrained, 18.7 trained, about 30 points below the plain
+    prompt). The line was `# Let's think step by step in comments, then write the code.` after the docstring. The models then write numbered
+    comment lines until the 1,024 tokens run out and never reach the code (untrained: 122 of 164 hit the limit; trained: 102-117). This says
+    the wording was a bad prompt for a completion model, not that reasoning hurts coding. The trained model stops a little more often, +2.8
+    [-2.4, +8.1], which is not a difference we can see.
 
 ## What not to claim
 
@@ -76,6 +112,11 @@ MATH-train problems, 3 sampled tries); the quiz's correct answers choose the che
   prompt does as well as that training, and the untrained model scores 41.5 with the standard Minerva examples instead of ours
   (an earlier session, where our own examples gave 38.9), above row 2.
 - Not "no labels anywhere" for D: 500 labelled problems choose the checkpoint and stop each cycle. Not "3 cycles help": the third hurt.
+- How E is used in the paper (Andwwy, 2026-12-17): GSM8K and plain HumanEval are the transfer tests (no change we can see); MMLU is the
+  damage test (no written answer, so it cannot show transfer): about 1 point lower at most. Published work agrees for code: plain chain of
+  thought adds 0.82 points on HumanEval for ChatGPT (Li et al., Structured Chain-of-Thought Prompting for Code Generation, Table 2).
+- Not "the gain carries over to other tasks": GSM8K +1.4 [-0.8, +3.5], HumanEval -1.1 [-4.1, +1.9], MMLU -1.0 [-1.9, -0.0] (E). The gain is on MATH.
+- Not "the trained model does even better with the step-by-step prompt": it does 6.5 points worse (E, point 13).
 - Not "the model reasons better" as a proven mechanism: we see longer worked solutions and more right answers; one prompt format, one model, one benchmark.
 - Not "majority vote makes C work". The vote chose the 325 problems, but its answer made no difference we can see.
 - Not "longer training fixed the pairs". Learning rate, votes and passes changed together since the 1-pass run (38.8, no gain).
@@ -113,7 +154,10 @@ the audit), so it does not belong in the table above. See "audit of the whole se
 | 7 | `done/160_opsd2_mix.sh` | `opsd2_mix_s*.json` |
 | 9-13 | `pod/gcp_job.sh` runs `dreamlite/cycles.py` | `results/gcp/results/cot_s*.cycles.json`; table by `overnight/cycles_stats.py --dir results/gcp` |
 
-The table script also needs `results/gcp/outputs/` (every answer of the chosen models, 238 MB). That folder is not in git; it is on Andwwy's Mac.
+| E | `pod/gcp_job.sh` MODE=long runs `dreamlite/longeval.py`, `dreamlite/mmlu.py` | `results/gcp/long/results/long_*.json`; table by `overnight/long_stats.py --dir results/gcp/long`, saved as `results/gcp/long/table.md` |
+| E, HumanEval | `pod/gcp_job.sh` MODE=code runs `dreamlite/humaneval.py` (scoring checked by `tests/test_humaneval.py`) | `results/gcp/code/` (every completion with pass or fail); table by `overnight/code_stats.py --dir results/gcp/code`, saved as `results/gcp/code/table.md` |
+
+The table script also needs `results/gcp/outputs/` (every answer of the chosen models, 238 MB), and E needs `results/gcp/long/outputs/` (246 MB). Those folders are not in git; they are on Andwwy's Mac.
 
 Ranges: `overnight/consolidate_stats.py`. Training data: `results/overnight_pod/nights/` (`pairs2.*`, `teach6.*`).
 The JSON files score all 5,000 problems, so they differ from the table by a few tenths.

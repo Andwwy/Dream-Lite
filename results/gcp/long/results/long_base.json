@@ -1,0 +1,68 @@
+{
+  "long": {
+    "test": {
+      "n": 5000,
+      "mean_tokens": 453.0,
+      "1024": {
+        "accuracy": 38.76,
+        "cut": 7.84,
+        "no_answer": 11.54
+      },
+      "2048": {
+        "accuracy": 38.76,
+        "cut": 7.46,
+        "no_answer": 11.26
+      },
+      "4096": {
+        "accuracy": 38.76,
+        "cut": 7.44,
+        "no_answer": 11.24
+      }
+    },
+    "test_line": {
+      "n": 5000,
+      "mean_tokens": 526.8,
+      "1024": {
+        "accuracy": 43.54,
+        "cut": 8.5,
+        "no_answer": 11.24
+      },
+      "2048": {
+        "accuracy": 43.64,
+        "cut": 7.76,
+        "no_answer": 10.56
+      },
+      "4096": {
+        "accuracy": 43.66,
+        "cut": 7.7,
+        "no_answer": 10.5
+      }
+    },
+    "gsm8k": {
+      "n": 1319,
+      "mean_tokens": 150.1,
+      "1024": {
+        "accuracy": 73.77,
+        "cut": 0.61,
+        "no_answer": 0.0
+      },
+      "2048": {
+        "accuracy": 73.77,
+        "cut": 0.61,
+        "no_answer": 0.0
+      },
+      "4096": {
+        "accuracy": 73.77,
+        "cut": 0.61,
+        "no_answer": 0.0
+      }
+    }
+  },
+  "mmlu": {
+    "accuracy": 64.4,
+    "n": 1000,
+    "model": "Qwen/Qwen3-1.7B-Base",
+    "adapter": null,
+    "total_seconds": 13.6
+  }
+}

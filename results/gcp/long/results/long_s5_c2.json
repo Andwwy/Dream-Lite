@@ -1,0 +1,68 @@
+{
+  "long": {
+    "test": {
+      "n": 5000,
+      "mean_tokens": 659.8,
+      "1024": {
+        "accuracy": 57.78,
+        "cut": 10.38,
+        "no_answer": 10.7
+      },
+      "2048": {
+        "accuracy": 58.7,
+        "cut": 5.92,
+        "no_answer": 6.38
+      },
+      "4096": {
+        "accuracy": 58.72,
+        "cut": 5.62,
+        "no_answer": 6.12
+      }
+    },
+    "test_line": {
+      "n": 5000,
+      "mean_tokens": 721.8,
+      "1024": {
+        "accuracy": 47.8,
+        "cut": 11.74,
+        "no_answer": 15.38
+      },
+      "2048": {
+        "accuracy": 48.42,
+        "cut": 8.66,
+        "no_answer": 12.36
+      },
+      "4096": {
+        "accuracy": 48.42,
+        "cut": 8.42,
+        "no_answer": 12.14
+      }
+    },
+    "gsm8k": {
+      "n": 1319,
+      "mean_tokens": 206.4,
+      "1024": {
+        "accuracy": 74.75,
+        "cut": 0.53,
+        "no_answer": 0.0
+      },
+      "2048": {
+        "accuracy": 74.75,
+        "cut": 0.53,
+        "no_answer": 0.0
+      },
+      "4096": {
+        "accuracy": 74.75,
+        "cut": 0.53,
+        "no_answer": 0.0
+      }
+    }
+  },
+  "mmlu": {
+    "accuracy": 63.2,
+    "n": 1000,
+    "model": "Qwen/Qwen3-1.7B-Base",
+    "adapter": "/bucket/runs/adapters/cot_s5_c2.step8.pt",
+    "total_seconds": 16.6
+  }
+}

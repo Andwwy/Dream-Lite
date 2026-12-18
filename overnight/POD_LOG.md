@@ -682,3 +682,59 @@ against untrained; gains at every level. No sign of a scoring fault: one boxed a
 the loss is wrong answers (483 of the 700 problems lost). 10% of outputs hit the 1,024-token limit after cycle 2 (8% untrained).
 Copied to the Mac: results, logs, dreams and the outputs of the chosen models in `results/gcp/` (262 MB); the 15 chosen adapters (279 MB each) in
 `~/dream-lite-models/adapters/`, outside the repo. The bucket still holds everything (43 GB of adapters). Cost of the whole Google run: to be read from billing.
+
+## 2026-12-17 19:10, test-set evaluation with a long answer limit (written before any result)
+Asked for by Andwwy after the final table: 10% of the cycle-2 answers hit the 1,024-token limit, so the score may be held down; and does the gain show
+outside MATH? `dreamlite/longeval.py` (`MODE=long` in `pod/gcp_job.sh`), one greedy answer per problem with a 4,096-token limit, each also scored as if cut
+at 1,024 and 2,048 tokens. Models: untrained, and the chosen model of every seed after cycles 1, 2 and 3 (15 adapters). Nothing here chooses a model.
+- MATH test, 5,000 (reported on the 4,500), usual prompt. Main reading: cycle 2 - untrained at 4,096. The 1,024 column should repeat the table above (55.2, 39.2).
+- The same with the step-by-step line before the problem: does the line still add to a trained model once answers are not cut? At 1,024 it took 5.7 from cycle 2.
+- GSM8K test, 1,319, its own 4 examples and "The answer is N" format, never the line. Same kind of problem, other benchmark. No GSM8K problem was trained on:
+  cycle 1's dreams come from MATH-style prompts, and dreams sharing 13 words with a GSM8K test problem were dropped.
+- MMLU, 1,000 questions over all subjects (`dreamlite/mmlu.py`), scored by which option letter is most likely, so no solution is written. It can show damage
+  to other knowledge; it cannot show whether step-by-step writing carries over.
+"Seen" as before: the 95% range of the difference excludes 0. No claim is made from cycle 3 beyond the table.
+Started 19:04: gpu-test-rzsd6 (us-central1: untrained and the 6 cycle-2 models) and dream-eu-zzcc2 (europe-west4: the 6 cycle-1 and 3 cycle-3 models), 3 GPUs each,
+code4.tgz (on top of 1141759), stop at 20:30. Table by `overnight/long_stats.py`, written while they ran and before any score was read.
+
+## 2026-12-17 19:45, HumanEval as a small coding test (written before any score)
+Asked for by Andwwy. Their hypothesis: we distilled chain of thought, so the gain should carry over to coding. If it does not, we say so plainly.
+`dreamlite/humaneval.py` (`MODE=code`), 164 problems, one greedy completion, 1,024 tokens, pass@1. Models: untrained and the six cycle-2 models. No other model.
+- Prompt: the standard one (signature and docstring), completion style, no examples.
+- Two variants per model. plain: the prompt as it is. steps: the prompt and then this one line, word for word, at the indentation of the function body:
+  `    # Let's think step by step in comments, then write the code.`
+- The completion is kept up to the end of the function (the first line that starts at the left margin ends it), so blank lines and comments in the body stay.
+- Scoring: the official unit tests, each problem in its own Python process, 10 s limit, with the official harness's safety switches (no deleting, no starting
+  programs, 4 GB). The 164 reference solutions go through the same scoring first and all have to pass, or nothing is generated.
+- Report: pass@1 untrained against cycle 2 (mean of 6 seeds) with the 95% range (`interval()`: 164 problems and 6 seeds), for both variants, and how many
+  completions do not parse as Python. "Carries over" = the range of cycle 2 - untrained excludes 0 and is positive. With 164 problems the range is about
+  +-7 points wide, so a gain of a few points cannot be seen either way. The baseline is our own untrained run; no published number is quoted.
+- The scoring was tried on the Mac on hand-written right and wrong answers (`tests/test_humaneval.py`); the script as a whole cannot be tried with the model
+  before the run. If the run fails it is not run again without asking.
+Also decided 19:40: the Europe job is stopped once its six cycle-1 models are scored, before the three cycle-3 models. Cycle 3 is not a model we report, and
+this saves about $3.50 of credit. So the long-limit table has no cycle-3 row.
+- 19:48 Europe execution `dream-eu-zzcc2` cancelled by hand after all six cycle-1 models were scored. 20:05 US execution `gpu-test-rzsd6` ended on its own
+  (`=== LONG OK` x3): untrained and the six cycle-2 models. 13 models scored, no cycle 3.
+- 19:55 before launch, on the Mac: all 164 HumanEval reference solutions pass the scoring (also with the comment line in front), and a body of
+  `return None` passes 0 of 164.
+- 20:06 HumanEval launched: `gpu-test-n7j7t`, 1 task, 1 GPU, `code5.tgz` (on top of 1141759, files 0348094e3c95), MODE=code, STOP_AT 21:10 EST, no retry.
+- 20:20 HumanEval ended on its own (`=== CODE OK`, 14 minutes, 1 GPU). `CANON 164/164 reference solutions pass` in the container too.
+
+## 2026-12-17 20:30, results of the evening evaluation (plan above, 19:10 and 19:45)
+Tables: `results/gcp/long/table.md`, `results/gcp/code/table.md`; written up as section E of RESULTS.md.
+- MATH 4,500 at a 4,096-token limit: untrained 39.1, cycle 1 45.6, cycle 2 56.3 (+17.1 [+15.2, +19.1]). The longer limit adds +1.0 [+0.8, +1.2] after
+  cycle 2 and nothing untrained. My guess before the run was "the limit holds the score down"; it does, by 1 point.
+- Cycle-2 model with the step-by-step line: 49.8, -6.5 [-9.0, -4.0] against itself without. Cycle-1 model with the line: 55.4.
+- GSM8K: 73.8 -> 75.1, +1.4 [-0.8, +3.5]. At 19:30 I told Andwwy "about 3 points" from seed 0 alone (76.7); seed 0 was the highest of the six.
+- MMLU: 64.4 -> 63.4, -1.0 [-1.9, -0.0].
+- HumanEval plain: 50.0 -> 48.9, -1.1 [-4.1, +1.9]. Andwwy's hypothesis (the gain carries over to coding) is not supported.
+- HumanEval with the comment line: 15.9 -> 18.7. Both models write comment lines until the token limit; the wording was at fault.
+- The same cycle-2 models scored 0.1-0.5 differently on MATH 5,000 than in the afternoon run (seed 0 identical). One most-likely answer is not
+  exactly repeatable across engine settings (batch size, memory limits); the means agree (55.3 against 55.2 on the 4,500).
+- Cost of the evening by task time at $3.18 per GPU-hour: long-limit run 289 task-minutes = about $15.3, HumanEval 14 minutes = about $0.75.
+  With the about $75 before: about $91 of the $100 credit. The billing page lags by hours and was not read again.
+- Copies on the Mac: `results/gcp/long/`, `results/gcp/code/`, and the archives `dl_long.tgz`, `dl_code.tgz` in `~/dream-lite-models`.
+  Not copied: the job's own log files of these two runs under `runs/logs` in the bucket (the same lines are in Cloud Logging).
+- 20:23 Bucket `dreamlite-518017-runs` deleted in the console, as Andwwy asked ("after the eval"). Google keeps it recoverable for 7 days (soft delete),
+  then it is gone for good. With it go the about 140 checkpoints that were not chosen and the job log files of the evening runs. No job was running:
+  `gpu-test` Succeeded, `dream-eu` Cancelled. The two Cloud Run jobs still exist; they cost nothing while idle and cannot run without the bucket.

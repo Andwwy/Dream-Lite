@@ -1,0 +1,18 @@
+{
+  "humaneval": {
+    "plain": {
+      "pass1": 47.56,
+      "n": 164,
+      "parse_fail": 3,
+      "timeout": 0,
+      "hit_limit": 4
+    },
+    "steps": {
+      "pass1": 20.73,
+      "n": 164,
+      "parse_fail": 2,
+      "timeout": 0,
+      "hit_limit": 104
+    }
+  }
+}

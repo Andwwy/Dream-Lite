@@ -23,3 +23,4 @@ results/overnight_pod/outputs_rescored/
 # Google Cloud run: per-example outputs and logs stay off git (kept locally in results/gcp and in ~/dream-lite-models/dl_results.tgz)
 results/gcp/outputs/
 results/gcp/logs/
+results/gcp/long/outputs/
