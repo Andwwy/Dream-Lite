@@ -24,3 +24,5 @@ results/overnight_pod/outputs_rescored/
 results/gcp/outputs/
 results/gcp/logs/
 results/gcp/long/outputs/
+# RunPod control (real problems): per-example outputs stay on the Mac
+results/runpod_real/outputs/

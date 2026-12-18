@@ -95,3 +95,38 @@ assert [opt(c, "--tag") for c in mod("quiz")] == ["cycles_base", "x_s2_c1_k8", "
 log, _ = go(S.__getitem__, out=out)
 assert [r["best"] for r in log if "ended" in r] == ["x_s2_c1_k16", "x_s2_c1_k16", "x_s2_c3_k40"]
 print("ok 4: a crash or too few dreams is an error; nothing starts after the deadline")
+
+# 5. the control: cycle 2 on real MATH-train questions, from a model an earlier run chose, MATH test only for the chosen model
+out = tempfile.mkdtemp()
+(Path(out) / "results").mkdir()
+(Path(out) / "results" / "cot_s2_c1_k16.json").write_text(json.dumps({k: dict(accuracy=v) for k, v in (("quiz", 40), ("quiz_greedy", 48), ("mathtest", 45))}))
+R = dict(x_s2_c2_k8=41, x_s2_c2_k16=43, x_s2_c2_k24=42, x_s2_c2_k32=42, x_s2_c2_k16_test=0)
+log, out = go(R.__getitem__, "--real", "--first_cycle", "2", "--cycles", "2", "--light", "--start_tag", "cot_s2_c1_k16",
+              "--start_adapter", "/a/cot_s2_c1.step16.pt", out=out)
+train = mod("opsd")
+assert len(train) == 1 and not mod("imagine"), calls
+ref = Path(opt(train[0], "--ref"))
+rows = [json.loads(l) for l in ref.read_text().splitlines()]
+assert ref.name == "x_s2_c2.problems.jsonl" and 6996 <= len(rows) < 7000 and all(set(r) == {"problem"} for r in rows), (ref, len(rows))
+assert opt(train[0], "--init") == "/a/cot_s2_c1.step16.pt" and opt(train[0], "--seed") == "202" and "--line_only" in train[0], train[0]
+q = {opt(c, "--tag"): "--mathtest" in c for c in mod("quiz")}
+assert q == dict(x_s2_c2_k8=False, x_s2_c2_k16=False, x_s2_c2_k24=False, x_s2_c2_k32=False, x_s2_c2_k16_test=True), q
+assert opt(mod("quiz")[-1], "--adapter").endswith("x_s2_c2.step16.pt")
+end = [r for r in log if "ended" in r]
+assert log[0]["tag"] == "cot_s2_c1_k16" and log[0]["quiz"] == 40 and len(end) == 1 and end[0]["best"] == "x_s2_c2_k16" and end[0]["kept"] \
+    and end[0]["mathtest"] == 1.0 and end[0]["started_from"] == "cot_s2_c1_k16", (log[0], end)
+dev = {r["problem"] for r in __import__("dreamlite.data", fromlist=["x"]).math_train_dev()[1]}
+assert not dev & {r["problem"] for r in rows}
+print("ok 5: the control trains cycle 2 on real questions without answers, from the given model, and scores MATH test once")
+# a real-problems cycle that does not beat the model it started from is dropped, with no MATH test
+log, _ = go(dict(x_s2_c2_k8=40, x_s2_c2_k16=39).__getitem__, "--real", "--first_cycle", "2", "--cycles", "2", "--light", "--start_tag", "cot_s2_c1_k16",
+            "--start_adapter", "/a/cot_s2_c1.step16.pt", out=(lambda o: ((Path(o) / "results").mkdir(), (Path(o) / "results" / "cot_s2_c1_k16.json").write_text(
+                json.dumps({k: dict(accuracy=40) for k in ("quiz", "quiz_greedy", "mathtest")})), o)[2])(tempfile.mkdtemp()))
+end = [r for r in log if "ended" in r]
+assert not end[0]["kept"] and end[0]["best"] == "cot_s2_c1_k16" and not any("--mathtest" in c for c in mod("quiz")), end
+try:
+    go(S.__getitem__, "--first_cycle", "2")
+    raise SystemExit("--first_cycle without a start model was accepted")
+except AssertionError:
+    pass
+print("ok 6: a control cycle that does not help is dropped; --first_cycle needs a start model")

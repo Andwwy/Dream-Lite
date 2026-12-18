@@ -1,0 +1,76 @@
+real seed 1 from cot_s1_c1_k40, 103 min left
+Fri Dec 18 03:03:47 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.65.06              Driver Version: 580.65.06      CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX PRO 6000 Blac...    On  |   00000000:C1:00.0 Off |                  Off |
+| 30%   24C    P8             12W /  500W |       2MiB /  97887MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+on top of 80850c1, files 2be53d573555
+-rw-r--r-- 1 root root 279041495 Dec 18 03:03 /workspace/runs/adapters/cot_s1_c1.step40.pt
+-rw-r--r-- 1 root root       867 Dec 18 03:03 /workspace/runs/results/cot_s1_c1_k40.json
+real seed 1 from cot_s1_c1_k40, 103 min left
+Fri Dec 18 03:03:52 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.65.06              Driver Version: 580.65.06      CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX PRO 6000 Blac...    On  |   00000000:C1:00.0 Off |                  Off |
+| 30%   24C    P8             13W /  500W |       2MiB /  97887MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+on top of 80850c1, files 2be53d573555
+-rw-r--r-- 1 root root 279041495 Dec 18 03:03 /workspace/runs/adapters/cot_s1_c1.step40.pt
+-rw-r--r-- 1 root root       867 Dec 18 03:03 /workspace/runs/results/cot_s1_c1_k40.json
+real seed 1 from cot_s1_c1_k40, 97 min left
+Fri Dec 18 03:09:18 2026       
++-----------------------------------------------------------------------------------------+
+| NVIDIA-SMI 580.65.06              Driver Version: 580.65.06      CUDA Version: 13.2     |
++-----------------------------------------+------------------------+----------------------+
+| GPU  Name                 Persistence-M | Bus-Id          Disp.A | Volatile Uncorr. ECC |
+| Fan  Temp   Perf          Pwr:Usage/Cap |           Memory-Usage | GPU-Util  Compute M. |
+|                                         |                        |               MIG M. |
+|=========================================+========================+======================|
+|   0  NVIDIA RTX PRO 6000 Blac...    On  |   00000000:C1:00.0 Off |                  Off |
+| 30%   24C    P8             12W /  500W |       2MiB /  97887MiB |      0%      Default |
+|                                         |                        |                  N/A |
++-----------------------------------------+------------------------+----------------------+
+
++-----------------------------------------------------------------------------------------+
+| Processes:                                                                              |
+|  GPU   GI   CI              PID   Type   Process name                        GPU Memory |
+|        ID   ID                                                               Usage      |
+|=========================================================================================|
+|  No running processes found                                                             |
++-----------------------------------------------------------------------------------------+
+on top of 80850c1, files 2be53d573555
+-rw-r--r-- 1 root root 279041495 Dec 18 03:03 /workspace/runs/adapters/cot_s1_c1.step40.pt
+-rw-r--r-- 1 root root       867 Dec 18 03:03 /workspace/runs/results/cot_s1_c1_k40.json
+error: Failed to download `torch==2.14.0`
+  cause: Failed to acquire lock on the distribution cache
+  cause: Could not acquire lock
+  cause: Timeout (300s) when waiting for lock on `/root/.cache/uv/wheels-v7/pypi/torch/2.14.0-cp312-cp312-manylinux_2_28_x86_64.lock` at `/root/.cache/uv/wheels-v7/pypi/torch/2.14.0-cp312-cp312-manylinux_2_28_x86_64.lock`, is another uv process running? You can set `UV_LOCK_TIMEOUT` to increase the timeout.

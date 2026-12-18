@@ -738,3 +738,44 @@ Tables: `results/gcp/long/table.md`, `results/gcp/code/table.md`; written up as 
 - 20:23 Bucket `dreamlite-518017-runs` deleted in the console, as Andwwy asked ("after the eval"). Google keeps it recoverable for 7 days (soft delete),
   then it is gone for good. With it go the about 140 checkpoints that were not chosen and the job log files of the evening runs. No job was running:
   `gpu-test` Succeeded, `dream-eu` Cancelled. The two Cloud Run jobs still exist; they cost nothing while idle and cannot run without the bucket.
+
+## 2026-12-17 21:50, control: are dreams needed? Cycle 2 on real problems (written before any result)
+Asked by Andwwy for the dreaming claim: so far nothing shows that dreamed problems are as good as real ones, or needed.
+- What changes: only where cycle 2's problems come from. Each seed starts from its own chosen cycle-1 model (the same file the dream run continued
+  from), has the same teacher (that model with the step-by-step line), the same settings and the same training seed (100 x seed + 2). The problems
+  are the 6,996 MATH-train questions that are not in the quiz and not among the 4 prompt examples. Their answers are never read.
+  The dream run's cycle 2 had new problems written by the cycle-1 model.
+- Code: `dreamlite/cycles.py --real --first_cycle 2 --start_tag/--start_adapter --light` (tests 5 and 6 in `tests/test_cycles.py`),
+  `pod/runpod_real.sh`. `--light`: MATH test is scored once, for the model the quiz chose (tag `<model>_test`), not at every checkpoint; the
+  reading with the line is skipped. The quiz chooses and stops exactly as in the dream run. This halves the run time.
+- Where: RunPod, 6 pods, 1 RTX PRO 6000 each (the Cloud Run GPU), same package versions. Google credit is nearly used up.
+- Compared with: the dream run's cycle-2 models on MATH 4,500 at the 1,024 limit (55.2 in the afternoon run), paired by seed, `fmt(real, dream, True)`.
+- Reading, fixed now: "no difference we can see" if the 95% range of real - dream includes 0; then the claim is "self-written problems do as well
+  as real ones", bounded by the range. If real is higher beyond the range, dreaming costs that much. If dream is higher, say so and check why.
+- Known differences that are not the problem source: real questions are longer on average and some contain [asy] drawings (dreams with [asy]
+  were dropped); real MATH-train questions are closer to the test set's style than dreams are. Checkpoints are 8 steps apart in both.
+- My guess before the run: real and dreamed end within 2 points of each other, because the student in both lands on the same teacher.
+- 22:10 started, changes to the plan above: RunPod had only 3 RTX PRO 6000 (Workstation edition, 96 GB) at $1.69/h; the rest cost $2.69/h.
+  Andwwy chose **3 seeds only** (0, 1, 2). Six pods started first at $2.69/h by my mistake were removed within a minute (about $0.10).
+  Seed 1's first start died silently during setup and was started again 6 minutes later; nothing had been trained.
+- Added before any MATH-test score: after each seed's control run, the same pod scores that seed's dreamed cycle-2 model again
+  (tag `<model>_rp`, quiz and MATH test). Reason: the same model scored 0.1 to 0.5 points differently between two Cloud Run engine
+  settings, so real and dreamed are compared on one GPU and one engine. The afternoon scores are reported beside them.
+- 23:05 seed 0's training stopped at step 62: out of memory inside its 38 GB share (real questions are longer than dreams). Resumed from
+  the saved step 56 with a 52 GB share (`TRAIN_FRAC=0.55`); quizzes up to step 56 were already done and are kept.
+- 23:12 seed 2 finished. Its dreamed cycle-2 model scored 56.9 on tonight's pod and 55.5 in the afternoon (MATH 4,500). Added after seeing
+  this: both seed-2 models are scored a second time on the same pod (tags `_rp2`, `_test2`) to measure how much one scoring run moves.
+- 23:25 the repeat: one model, one pod, two greedy scoring runs give different scores. Dreamed seed 2: 56.87 then 55.84; real seed 2: 55.76
+  then 55.07 (MATH 4,500). Only 27% of the 4,500 answers are the same text in both runs and about 420 change between right and wrong. So one
+  scoring run moves by about 0.5 points, more than the "0.1 to 0.5" seen earlier. From here every model of this control is scored twice on
+  its pod and a problem's score is the mean (`overnight/real_stats.py`). The afternoon and evening tables used one run per model: their
+  6-seed means are safe (noise about 0.2), single-seed numbers are not good to better than a point.
+- 23:20 seed 0: a better quiz at step 72, so by the stop rule it trains on. Restarted from the saved step 72 with a later deadline (00:21).
+- 23:27 Andwwy: stop seed 0 and use what we have; then: throw seed 0 away. Seed 0's training was stopped at step 79 (best quiz so far at
+  step 72), its pod stopped, and none of its test scores were read or copied. Seeds 1 and 2 ended by the stop rule.
+- 23:45 result, 2 seeds (MATH 4,500, two scoring runs per model on the pod): real 55.1 and 55.4, dreamed 54.0 and 56.4; real - dreamed
+  +1.1 and -0.9, mean +0.1, paired range [-9.3, +9.4] (2 seeds bound nothing). Real - cycle 1: +10.1 [+8.1, +12.0].
+  Reading by the rule fixed at 21:50: "no difference we can see". My guess (within 2 points) held for both seeds. RESULTS.md section F.
+- Cost: RunPod balance $26.14 before, $17.57 after: $8.57. All three pods stopped at 23:44; they still exist (storage $0.03/h) until removed.
+  Chosen real-problem models: `~/dream-lite-models/adapters/real_s1_c2.step16.pt`, `real_s2_c2.step8.pt`.
+- 23:55 the three pods of this run were removed on Andwwy's OK. RunPod balance $17.48, spending back to $0.004/h (as before the run).

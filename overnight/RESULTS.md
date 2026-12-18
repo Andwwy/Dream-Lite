@@ -106,6 +106,33 @@ These are new runs of the same models, so the 1,024 column differs from D by 0.1
     the wording was a bad prompt for a completion model, not that reasoning hurts coding. The trained model stops a little more often, +2.8
     [-2.4, +8.1], which is not a difference we can see.
 
+### F, are dreams needed? Cycle 2 on real problems (2026-12-17 night, 2 seeds)
+
+The control for the dreaming claim. Cycle 2 was run again from each seed's own cycle-1 model, with the 6,996 real MATH-train questions
+(answers never read) in place of the problems that model dreamed. Same teacher, settings, training seed and stop rule. Plan, written
+before any score, and what changed on the way: `POD_LOG.md`, 2026-12-17 21:50. Table: `results/runpod_real/table.md`.
+
+| seed | cycle-1 model | cycle 2 on real problems | cycle 2 on dreams, same pod | real - dreamed |
+|---|---|---|---|---|
+| 1 | 45.5 | 55.1 (kept at 512 problems, quiz 49.7) | 54.0 (kept at 512, quiz 48.1) | +1.1 |
+| 2 | 44.8 | 55.4 (kept at 256 problems, quiz 50.2) | 56.4 (kept at 768, quiz 50.4) | -0.9 |
+| mean | 45.2 | 55.3 | 55.2 | +0.1 |
+
+MATH 4,500, 1,024-token limit, every model scored twice on the pod and averaged.
+
+18. **Real questions do what dreams do, as far as 2 seeds can show.** Real - cycle 1 is +10.1 [+8.1, +12.0]; the dreamed cycle gave the
+    same size of gain. Real - dreamed is +0.1 with one seed on each side of zero. With 2 seeds the paired range is [-9.3, +9.4], which
+    bounds nothing: this is "no difference seen", not "shown equal". The quiz curves also match at equal problem counts.
+19. **So the gain of cycle 2 does not come from the problems being self-written.** What cycle 2 needs is problems of the right kind and the
+    new teacher. Dreaming's value is that it supplies such problems without a dataset; it is not better than real questions.
+    Not tested: cycle 1 on real questions (cycle 1 used dreams in both arms).
+20. **One scoring run is not repeatable.** The same model on the same pod scored 56.87 then 55.84, another 55.76 then 55.07. Between two
+    greedy runs only 27% of the 4,500 answer texts are identical and about 420 answers change between right and wrong. One run moves by
+    about 0.5 points. The 6-seed means in D and E are safe (about 0.2); single-seed numbers there are good to about a point only.
+21. **Seed 0 is left out.** Its control run kept finding slightly better quizzes (47.1, 47.7, 48.5), ran out of memory once (real
+    questions are longer; resumed, nothing lost) and was stopped by Andwwy at step 79 before the stop rule ended it. It was dropped before
+    any of its test scores were read. Seeds 3 to 5 were not run (no pods at the agreed price).
+
 ## What not to claim
 
 - "Better than prompting" holds only for D after cycle 2 (+11.4 [+9.7, +13.1] over the line in the prompt). For A-C it does not: the line in the

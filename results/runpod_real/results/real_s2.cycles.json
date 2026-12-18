@@ -1,0 +1,76 @@
+[
+  {
+    "cycle": 1,
+    "problems": 0,
+    "tag": "cot_s2_c1_k16",
+    "adapter": "/workspace/runs/adapters/cot_s2_c1.step16.pt",
+    "quiz": 41.0,
+    "quiz_greedy": 50.0,
+    "mathtest": 45.06
+  },
+  {
+    "cycle": 2,
+    "step": 8,
+    "problems": 256,
+    "better": true,
+    "started_from": "cot_s2_c1_k16",
+    "best": "real_s2_c2_k8",
+    "quiz": 50.2,
+    "quiz_greedy": 62.8,
+    "mathtest": null
+  },
+  {
+    "cycle": 2,
+    "step": 16,
+    "problems": 512,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "real_s2_c2_k8",
+    "quiz": 49.93,
+    "quiz_greedy": 61.0,
+    "mathtest": null
+  },
+  {
+    "cycle": 2,
+    "step": 24,
+    "problems": 768,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "real_s2_c2_k8",
+    "quiz": 48.8,
+    "quiz_greedy": 63.0,
+    "mathtest": null
+  },
+  {
+    "cycle": 2,
+    "step": 32,
+    "problems": 1024,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "real_s2_c2_k8",
+    "quiz": 47.07,
+    "quiz_greedy": 62.6,
+    "mathtest": null
+  },
+  {
+    "cycle": 2,
+    "step": 40,
+    "problems": 1280,
+    "better": false,
+    "started_from": "cot_s2_c1_k16",
+    "best": "real_s2_c2_k8",
+    "quiz": 49.47,
+    "quiz_greedy": 62.0,
+    "mathtest": null
+  },
+  {
+    "cycle": 2,
+    "ended": "no better quiz in 1000 problems",
+    "kept": true,
+    "started_from": "cot_s2_c1_k16",
+    "best": "real_s2_c2_k8",
+    "quiz": 50.2,
+    "quiz_greedy": 62.8,
+    "mathtest": 55.46
+  }
+]
